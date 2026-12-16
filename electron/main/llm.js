@@ -64,11 +64,16 @@ const MODELS = [
     { provider: "oxen", model: "gemini-3-8-flash", label: "Gemini 3.8 Flash (Oxen key)" },
     { provider: "oxen", model: "gpt-5-6-luna", label: "GPT-5.6 Luna (Oxen key)" },
     { provider: "oxen", model: "gemma-4-31b-it", label: "Gemma 4 31B (Oxen key)" },
+    // MiniMax's own API on the MiniMax key (platform.minimax.io, read 2026-12-16; per million tokens in / out): M3.1
+    // Flash $0.15 / $0.60, M4 $0.80 / $3.10. Both see pictures and always think, and the thinking counts toward the
+    // token limit: effort "low" keeps a rewrite short (MINIMAX_EXTRA). Not run against the live API.
+    { provider: "minimax", model: "MiniMax-M3.1-Flash", label: "MiniMax M3.1 Flash (MiniMax key)" },
+    { provider: "minimax", model: "MiniMax-M4", label: "MiniMax M4 (MiniMax key)" },
 ];
 
 const PROVIDER_LABEL = {
     toapis: "ToAPIs", openai: "OpenAI", gemini: "Google Gemini", anthropic: "Anthropic", openrouter: "OpenRouter", oxen: "Oxen.ai",
-    deepseek: "DeepSeek", moonshot: "Moonshot (Kimi)", zai: "Z.ai (GLM)", wavespeed: "WaveSpeedAI",
+    deepseek: "DeepSeek", moonshot: "Moonshot (Kimi)", zai: "Z.ai (GLM)", wavespeed: "WaveSpeedAI", minimax: "MiniMax (Hailuo)",
     compat: "OpenAI-compatible endpoint",
 };
 
@@ -351,6 +356,11 @@ async function askCompatible({ model, key, instruction, image, images = [], maxT
     const textOnly = step === "text" && (!!image || images.length > 0);
     const note = textOnly ? "text only" : step === "crop" && images.length ? "crop only" : "";
 
+    // MiniMax reports an error as HTTP 200 with base_resp.status_code other than 0
+    const br = out && out.base_resp;
+    if (br && typeof br === "object" && Number(br.status_code)) {
+        throw new Error(`${model} at ${compatHost(url)}: ${br.status_msg || "error"} (${br.status_code})`);
+    }
     const choice = (out.choices && out.choices[0]) || {};
     // an error after the answer began comes as HTTP 200 (OpenRouter): what came before it is not the prompt
     if (choice.finish_reason === "error" || choice.error) {
@@ -417,9 +427,19 @@ async function askChat(a) {
     return await askCompatible({ ...a, url: entry.base, label: entry.label, strict: true });
 }
 
+// MiniMax thinks always and counts it toward the limit: the lowest effort, and room above the asked tokens for it
+const MINIMAX_EXTRA = { reasoning_effort: "low" };
+
+/** MiniMax's own API: the OpenAI-compatible client at its /v1, on the MiniMax key, with effort "low". */
+async function askMiniMax(a) {
+    const entry = custom.endpoint("minimax");
+    if (!entry) throw new Error("No endpoint for MiniMax.");
+    return await askCompatible({ ...a, url: entry.base, label: entry.label, strict: true, extra: { ...MINIMAX_EXTRA, max_tokens: Math.min(16384, a.maxTokens * 2) } });
+}
+
 const ADAPTERS = {
     toapis: askToAPIs, openai: askOpenAI, gemini: askGemini, anthropic: askAnthropic, openrouter: askOpenRouter, oxen: askOxen,
-    deepseek: askChat, moonshot: askChat, zai: askChat, wavespeed: askChat,
+    deepseek: askChat, moonshot: askChat, zai: askChat, wavespeed: askChat, minimax: askMiniMax,
 };
 
 // ---- entry ----------------------------------------------------------------------------

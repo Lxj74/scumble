@@ -30,6 +30,10 @@ const PRICES = {
         "kimi-k3": [3.00, 15.00, 0.30, null],            // a cache write is billed, price not published
         "kimi-k2.6": [0.95, 4.00, 0.16, null],
     },
+    minimax: {                                           // MiniMax's pricing page, 2026-12-16
+        "MiniMax-M4": [0.80, 3.10, 0.05, null],
+        "MiniMax-M3.1-Flash": [0.15, 0.60, 0.015, null],
+    },
     zai: {
         "glm-5.3-flash": [0.15, 0.50, 0.03, null],
         "glm-5.3-flashx": [0.37, 1.25, 0.075, null],

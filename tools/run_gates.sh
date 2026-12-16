@@ -14,7 +14,7 @@
 #
 # A gate is a tools/ script name without .py (editor, composite, pixels, shape, brush, commands,
 # film, relight, glb, ailabel, size, transparent, generate, log, llm, toapis, openrouter, ark, comfyrouter, oxen, magnific, recipes, loras, assistant, mcp, smoke,
-# node, blendmodes, perf:<args>, pxjobs:<args>, pxprobe:<args>; mcpb is tools/mcpb_test.js minimax is tools/minimax_test.js wrap is tools/wrap_test.js, meshwarp is tools/meshwarp_test.js, shadow is tools/shadow_test.js and mainunit five tests of electron/main in plain Node).
+# node, blendmodes, perf:<args>, pxjobs:<args>, pxprobe:<args>; mcpb is tools/mcpb_test.js minimax is tools/minimax_test.js and tools/minimax_llm_test.js, wrap is tools/wrap_test.js, meshwarp is tools/meshwarp_test.js, shadow is tools/shadow_test.js and mainunit five tests of electron/main in plain Node).
 # Gate "toapis" (tools/toapis_test.py) runs tools/toapis_test.js in plain Node first, then the app against
 # tools/toapis_mock.py; it needs no ToAPIs key and refuses a profile that holds one. Gate "openrouter"
 # (tools/openrouter_test.py) does the same with tools/openrouter_test.js and tools/openrouter_mock.py, and gate
@@ -147,7 +147,7 @@ for g in "$@"; do
     # over stdio); with --exe also a real headless start through the starter on a profile of its own (--no-comfy)
     mcpb) timeout 900 node tools/mcpb_test.js ${EXE:+--exe "$EXE"} > "$OUT/mcpb.log" 2>&1; rc=$? ;;
     # the MiniMax adapter, its recipe and its wiring (docs/RECIPES.md "MiniMax"): plain Node, no app, no key
-    minimax) timeout 180 node tools/minimax_test.js > "$OUT/minimax.log" 2>&1; rc=$? ;;
+    minimax) { timeout 180 node tools/minimax_test.js && timeout 120 node tools/minimax_llm_test.js; } > "$OUT/minimax.log" 2>&1; rc=$? ;;
     # the depth maps' arithmetic (sizes, the guided filter against its numpy reference) and the surface maps' (tools/surface_test.js without its model folders): plain Node, no app, no model.
     # It had no rule, so the default one ran a tools/depth_test.py that never existed and the gate could only fail
     depth) { timeout 180 node tools/depth_test.js && timeout 180 node tools/surface_test.js; } > "$OUT/depth.log" 2>&1; rc=$? ;;

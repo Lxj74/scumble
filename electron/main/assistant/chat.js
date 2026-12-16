@@ -169,7 +169,10 @@ function requestBytes(chat, history) {
  */
 function finalWords(d, status, bodyText) {
     let e = null;
-    try { const j = JSON.parse(String(bodyText || "")); e = (j && j.error) || null; } catch (_) { /* not JSON */ }
+    let j = null;
+    try { j = JSON.parse(String(bodyText || "")); e = (j && j.error) || null; } catch (_) { /* not JSON */ }
+    const br = baseRespError(d, j);
+    if (br && d.finalCodes && Object.prototype.hasOwnProperty.call(d.finalCodes, br.code)) return d.finalCodes[br.code];
     if (e && typeof e === "object") {
         const code = e.code !== undefined && e.code !== null ? String(e.code) : "";
         if (code && d.finalCodes && Object.prototype.hasOwnProperty.call(d.finalCodes, code)) return d.finalCodes[code];
@@ -180,6 +183,20 @@ function finalWords(d, status, bodyText) {
     }
     if (d.finalStatus && Object.prototype.hasOwnProperty.call(d.finalStatus, String(status))) return d.finalStatus[String(status)];
     return null;
+}
+
+/**
+ * MiniMax's error inside an answer: `base_resp: { status_code, status_msg }` with a code other than 0, on a dialect
+ * that sets `baseResp`. {code, words} or null.
+ */
+function baseRespError(d, j) {
+    if (!d || !d.baseResp || !j || typeof j !== "object" || !j.base_resp || typeof j.base_resp !== "object") return null;
+    const n = Number(j.base_resp.status_code);
+    if (!Number.isFinite(n) || n === 0) return null;
+    const code = String(n);
+    const words = (d.finalCodes && Object.prototype.hasOwnProperty.call(d.finalCodes, code)) ? d.finalCodes[code]
+        : `${String(j.base_resp.status_msg || "error")} (${code})`;
+    return { code, words };
 }
 
 /** `usage` as the loop counts it. `prompt_tokens` includes the cached tokens on this family. */
@@ -268,7 +285,9 @@ async function stream(chat, history, opts = {}) {
     if (type && !/event-stream/i.test(String(type))) {
         // an answer that is not a stream (Z.ai reports some errors as HTTP 200 JSON)
         const text = scrub(await res.text().catch(() => ""), keys);
-        throw new Error(finalWords(d, res.status, text) || `the server did not stream: ${String(text).slice(0, 300)}`);
+        let br = null;
+        try { br = baseRespError(d, JSON.parse(text)); } catch (_) { /* not JSON */ }
+        throw new Error(finalWords(d, res.status, text) || (br && br.words) || `the server did not stream: ${String(text).slice(0, 300)}`);
     }
 
     const state = { text: "", reasoning: {}, calls: new Map(), finish: null, usage: null, error: null, refusal: "" };
@@ -284,6 +303,8 @@ async function stream(chat, history, opts = {}) {
             if (msg.error && typeof msg.error === "object") {
                 state.error = `${msg.error.message || msg.error.code || "error"}`;
             }
+            const br = baseRespError(d, msg);
+            if (br) state.error = br.words;
             if (msg.usage && typeof msg.usage === "object") state.usage = { ...(state.usage || {}), ...msg.usage };
             const choice = Array.isArray(msg.choices) && msg.choices.length ? msg.choices[0] : null;
             if (!choice) return;
@@ -379,5 +400,5 @@ module.exports = {
     family: "chat",
     toolsFor, userMessage, resultsMessages, prune, countImages, requestBytes, stream,
     REQUEST_CAP, TEXT_CAP, STUB, FOLLOWS, REFUSED,
-    _bodyFor: bodyFor, _usageOf: usageOf, _finalWords: finalWords, _stripImages: stripImages, FINISH, FINISH_ERRORS,
+    _bodyFor: bodyFor, _usageOf: usageOf, _finalWords: finalWords, _baseRespError: baseRespError, _stripImages: stripImages, FINISH, FINISH_ERRORS,
 };

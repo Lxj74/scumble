@@ -2,6 +2,13 @@
 
 What changed in each release, for the people who use Scumble. The release on GitHub carries
 the section for its version; `docs/` and the commit history hold the technical detail.
+## Unreleased
+
+- **MiniMax M4 and M3.1 Flash** for the assistant and for prompt upsampling, on the MiniMax key you may already have
+  for MiniMax-H3-Image (Settings › API providers, now named *MiniMax (Hailuo)*). Both see pictures and always think
+  before they answer; the assistant asks for high effort, upsampling for low. An empty balance or a refused key says so
+  in plain words. Keys from MiniMax's China platform do not work here. Not run yet.
+
 ## 0.1.64 - 2026-12-11
 
 - **Ideogram 4.6** on Comfy Router (the default, with your Comfy Cloud key and credits), on Comfy Cloud (its

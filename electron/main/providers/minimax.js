@@ -341,7 +341,7 @@ async function run(req, ctx) {
 }
 
 module.exports = {
-    label: "MiniMax",
+    label: "MiniMax (Hailuo)",
     keyUrl: "https://platform.minimax.io/",
     keyHint: "API key from the MiniMax console (it belongs to the console it was made in: platform.minimax.io or platform.minimax.cn)",
     edit: run,

@@ -436,7 +436,7 @@ async function main() {
         try { index = require(idxPath); } finally { Module._load = orig; }
         const rows = index.describeAll();
         const at = rows.findIndex((x) => x.id === "minimax");
-        check("index.js: a key row labelled MiniMax after ModelArk, with its key page and hint", at > 0 && rows[at - 1].id === "ark" && rows[at].label === "MiniMax" && rows[at].keyUrl === minimax.keyUrl && /console/.test(rows[at].keyHint) && index.PROVIDERS.minimax === minimax, short(rows.map((x) => x.id)));
+        check("index.js: a key row labelled MiniMax after ModelArk, with its key page and hint", at > 0 && rows[at - 1].id === "ark" && rows[at].label === "MiniMax (Hailuo)" && rows[at].keyUrl === minimax.keyUrl && /console/.test(rows[at].keyHint) && index.PROVIDERS.minimax === minimax, short(rows.map((x) => x.id)));
         check("index.js: minimax is a text provider", index.textProviders().includes("minimax"));
         const realFetch = globalThis.fetch;
         async function viaIndex(request) {

@@ -23,6 +23,7 @@ its last four characters.
 | DeepSeek | `deepseek` | DeepSeek V4.1 Flash |
 | Moonshot (Kimi) | `moonshot` | Kimi K3, K2.6 |
 | Z.ai (GLM) | `zai` | GLM-5.3-Flash, FlashX |
+| MiniMax (Hailuo) | `minimax` | MiniMax M4, M3.1 Flash (the image key's row; keys of platform.minimax.cn do not work; built from the docs of 2026-12-16, not run) |
 | ToAPIs | `toapis` | Claude Sonnet 5 / Opus 5, Gemini 3.8 Flash |
 | WaveSpeed | `wavespeed` | Claude Sonnet 5 / Opus 5, Gemini 3.8 Flash |
 | Oxen.ai | `oxen` | Claude Sonnet 5, GPT-5.6 Terra, Gemini 3.8 Flash |
@@ -211,6 +212,7 @@ panel shows a one-line notice per provider the first time you send to it.
 | DeepSeek | the People's Republic of China |
 | Moonshot (Kimi) | Singapore (platform.kimi.ai) |
 | Z.ai (GLM) | Singapore; the GLM-5.3-Flash cluster's region is not stated |
+| MiniMax (Hailuo) | api.minimax.io; its terms were not read, so the region is not stated |
 | ToAPIs, WaveSpeed | not stated |
 | Oxen.ai | Oxen.ai, which runs the model or passes it on to its maker or another host; its terms could not be read, so where the pictures go and how long they are kept is not stated |
 | Local server | your own machine, or wherever you pointed the URL |

@@ -152,6 +152,46 @@ const PROVIDERS = {
             finalCodes: { 1113: "the Z.ai balance is empty", 1301: "Z.ai refused the content as sensitive", 1261: "the request is too long for Z.ai; start a new chat" },
         },
     },
+    // MiniMax's own API (platform.minimax.io, read 2026-12-16): Chat Completions at /v1, the image key's row. M4 and
+    // M3.1 Flash take text and pictures, think always (`adaptive`; "disabled" or effort "none" is a 400) and count the
+    // thinking toward max_completion_tokens; temperature and top_p are fixed. The whole assistant message, its
+    // reasoning_content included, goes back with the tool results. Errors may come as HTTP 200 with
+    // base_resp.status_code (the error code table of the same date). Keys of platform.minimax.cn do not work here.
+    // Not run against the live API.
+    minimax: {
+        label: "MiniMax (Hailuo)",
+        family: "chat",
+        key: "minimax",
+        base: "https://api.minimax.io/v1",
+        where: "MiniMax, at api.minimax.io; its terms were not read, so where it processes them is not stated",
+        models: [
+            { id: "MiniMax-M4", label: "MiniMax M4" },
+            { id: "MiniMax-M3.1-Flash", label: "MiniMax M3.1 Flash" },
+        ],
+        dialect: {
+            reasoningField: "reasoning_content",
+            thinking: { reasoning_effort: "high" },
+            lengthField: "max_completion_tokens",
+            imagesInToolMessage: false,
+            streamOptions: true,
+            baseResp: true,
+            // read from base_resp.status_code (or error.code); 1002, 1039, 2045-2047 and 2064 (limits, load) are retried
+            finalCodes: {
+                1004: "MiniMax refused the key (check it under Settings > API providers)",
+                2049: "MiniMax refused the key (check it under Settings > API providers)",
+                1008: "the MiniMax balance is empty",
+                2053: "the MiniMax credits are used up",
+                2056: "the MiniMax plan's usage limit is reached; it resets in the next 5-hour window",
+                2067: "the MiniMax usage limit is reached and credit auto consumption is off",
+                1026: "MiniMax flagged the input as sensitive",
+                1027: "MiniMax flagged the answer as sensitive",
+                2022: "MiniMax does not know this model, or the key has no access to it",
+                2061: "the MiniMax plan does not include this model",
+                2068: "the MiniMax plan tier does not include this model",
+                2069: "MiniMax retired this model",
+            },
+        },
+    },
     toapis: {
         label: "ToAPIs",
         family: "chat",
@@ -213,7 +253,7 @@ const PROVIDERS = {
 };
 
 /** The picker's order (§2 row 33). */
-const ORDER = ["openrouter", "openai", "anthropic", "gemini", "deepseek", "moonshot", "zai", "toapis", "wavespeed", "oxen", "compat"];
+const ORDER = ["openrouter", "openai", "anthropic", "gemini", "deepseek", "moonshot", "zai", "minimax", "toapis", "wavespeed", "oxen", "compat"];
 
 /** The model a fresh install starts on (§2 row 6). */
 const DEFAULT_MODEL = "anthropic:claude-sonnet-5";
