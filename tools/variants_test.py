@@ -247,6 +247,34 @@ try {
     return "ok";
 } finally { uninstall(); }
 """),
+    # the first landing of a box's queued runs deleted before the second lands (or recorded long ago by a run whose prompt
+    # never ended): the second is the box's first again, a plain layer with no word, and the third joins it (V5's fix of the
+    # commands gate's refs_over_cap: "the layer it was to be a variant of is gone" for a layer nobody asked about)
+    ("first_landing_deleted_the_rest_start_again", HELPERS + LOCAL + """
+install();
+try {
+    await run("select_rect", { doc, x: 1250, y: 600, w: 120, h: 120 });
+    ed.activeLayerId = null;
+    const h0 = ed.history.length;
+    for (let k = 0; k < 3; k++) await ed.generate();
+    if (posts.length !== 3) throw new Error("posted " + posts.length);
+    await landPrompt(posts[0], 0);
+    for (let i = 0; i < 100 && ed.history.length < h0 + 1; i++) await wait(50);
+    const first = lastLayer();
+    await run("remove_layer", { doc, layer: first.id });
+    await landPrompt(posts[1], 1);
+    for (let i = 0; i < 100 && ed.history.length < h0 + 2; i++) await wait(50);
+    const second = lastLayer();
+    if (!second || second === first || second.vset) throw new Error("the second is not a plain layer: " + JSON.stringify(second && { vset: second.vset }));
+    if (/is a new layer/.test(ed.status) || (ed.lastLanding && ed.lastLanding.note)) throw new Error("a word for a layer nobody asked about: " + ed.status);
+    await landPrompt(posts[2], 2);
+    for (let i = 0; i < 100 && ed.history.length < h0 + 3; i++) await wait(50);
+    const third = lastLayer();
+    if (!third.vset || third.vset !== second.vset || members(third.vset).length !== 2) throw new Error("the third did not join the second: " + JSON.stringify({ third: third.vset, second: second.vset }));
+    if (ed._variantReserved && ed._variantReserved.size) throw new Error("a reservation left: " + ed._variantReserved.size);
+    return { set: third.vset, status: ed.status.slice(0, 120) };
+} finally { uninstall(); }
+"""),
     # Each area twice: each area's layer two variants
     ("each_area_twice", HELPERS + """
 await run("select_rect", { doc, x: 100, y: 100, w: 150, h: 150 });

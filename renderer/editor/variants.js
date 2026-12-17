@@ -302,7 +302,12 @@ export class VariantReservations {
     /** The layer the first landing of `id` made, or null. */
     layerOf(id) { const r = this.byId.get(id); return r ? r.layerId : null; }
 
-    record(id, layerId) { const r = this.byId.get(id); if (r && r.layerId == null) r.layerId = layerId; }
+    /**
+     * The layer a landing of `id` made, which the next landings join. `replace`: the layer recorded before is gone (the
+     * user deleted it, or a run that never ended kept the reservation past it: a prompt ComfyUI lost), so this one takes
+     * its place.
+     */
+    record(id, layerId, replace = false) { const r = this.byId.get(id); if (r && (r.layerId == null || replace)) r.layerId = layerId; }
 
     /** One run of `id` landed, failed or was cancelled: the reservation ends with its last run. */
     settle(id) {

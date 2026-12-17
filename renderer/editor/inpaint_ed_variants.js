@@ -251,13 +251,17 @@ export class VariantsPart {
             let target = null, expected = false;
             if (v.set) { expected = true; target = shownOf(this.layers, v.set); }
             if (!target && v.of) { expected = true; target = this.layers.find((l) => l.id === v.of && l !== layer) || null; }
+            // the reservation's recorded layer: when it is gone (deleted, or recorded by a run long ago whose prompt never
+            // ended), nothing was asked of this run, so it lands as the box's first again, silently, and the next join it
+            let stale = false;
             if (!target && v.reserve && res) {
                 const id = res.layerOf(v.reserve);
-                if (id) { expected = true; const l = this.layers.find((x) => x.id === id && x !== layer); target = l ? rowOf(this.layers, l) : null; }
+                const l = id ? this.layers.find((x) => x.id === id && x !== layer) : null;
+                if (l) { expected = true; target = rowOf(this.layers, l); } else stale = !!id;
             }
             // the first landing of a reservation: a layer of its own, which the next landings of the box join
             if (!expected) {
-                if (v.reserve && res) res.record(v.reserve, layer.id);
+                if (v.reserve && res) res.record(v.reserve, layer.id, stale);
                 return { landedAs: "layer", note: null, row: layer, index: 0, count: 0 };
             }
             let why = null;
