@@ -599,7 +599,7 @@ function upSyncNote() {
             lacks = classes.filter((n) => host.objectInfo && !host.objectInfo[n]);
         }
         const why = !host.connected ? " Not connected to ComfyUI: Settings › ComfyUI."
-            : lacks.length ? ` The server lacks these node types: ${lacks.join(", ")}.` : "";
+            : lacks.length ? ` ${comfyprompt.lacksNodesText(r, lacks)}` : "";
         ui.upNote.textContent = (r.description || "") + why;
         // a factor the recipe takes (RTX Video Super Resolution); an upscale model picks its own (none shown)
         const f = r.factor && !r.factor.fixed ? +ui.upFactor.value || r.factor.default : null;

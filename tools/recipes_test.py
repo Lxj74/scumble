@@ -110,6 +110,13 @@ def node_step():
     stail = s.stdout.strip()
     if s.returncode != 0 or not stail.endswith("PASS"):
         raise Exception("tools/seedream55_test.js: " + (stail + s.stderr)[-1500:])
+    # tools/kandinsky_imagesr_test.js: Kandinsky ImageSR 2.0 on the user's ComfyUI against the node pack's schema (the factor
+    # as the node's word, Creativity, the line that names the pack when the server lacks it)
+    kd = subprocess.run(["node", os.path.join(ROOT, "tools", "kandinsky_imagesr_test.js")], cwd=ROOT,
+                        capture_output=True, text=True, encoding="utf-8", timeout=120)
+    kdtail = kd.stdout.strip()
+    if kd.returncode != 0 or not kdtail.endswith("PASS"):
+        raise Exception("tools/kandinsky_imagesr_test.js: " + (kdtail + kd.stderr)[-1500:])
     last = lambda t: (t.splitlines()[-2:-1] or [""])[0]  # noqa: E731  the "N of M checks passed" line
     return {"checks": tail.count("[ok]"), "comfyrefs_checks": ctail.count("[ok]"), "realism_checks": ptail.count("[ok]"), "genpresets_checks": gtail.count("[ok]"), "krea3_checks": ktail.count("[ok]"), "seedream55_checks": stail.count("[ok]"), "flux31_checks": ftail.count("[ok]"), "tails": [last(tail), last(ctail), last(ptail), last(gtail), last(ktail), last(stail), last(ftail)]}
 

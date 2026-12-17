@@ -105,6 +105,7 @@ const EXPECT = {
     "realism_pass/prompt": "none",
     "rtx_vsr_local/prompt": "none",
     "upscale_model_local/prompt": "none",
+    "kandinsky_imagesr_local/prompt": "none",
     "cloud_anima_base/comfycloud": ["90:78", ["90:83.model", "90:84.on_false"]],
     "cloud_anima_preview/comfycloud": ["60:44", ["60:19.model"]],
     "cloud_boogu_image_edit/comfycloud": ["45:2", ["45:21.model", "45:33.model"]],
@@ -511,7 +512,7 @@ async function main() {
         const RF = {
             "flux2_klein_local/prompt": "flux2_klein", "flux3_klein_local/prompt": "flux3", "moss_image_local/prompt": "moss_image", "moss_image_edit_local/prompt": "moss_image",
             "qwen_image_edit_2_1_local/prompt": "qwen_image_2_1", "qwen_image_edit_2_1_turbo_local/prompt": "qwen_image_2_1", "relight_qwen_local/prompt": "qwen_image",
-            "realism_pass/prompt": null, "rtx_vsr_local/prompt": null, "upscale_model_local/prompt": null,
+            "realism_pass/prompt": null, "rtx_vsr_local/prompt": null, "upscale_model_local/prompt": null, "kandinsky_imagesr_local/prompt": null,
             "cloud_anima_base/comfycloud": null, "cloud_anima_preview/comfycloud": null, "cloud_boogu_image_edit/comfycloud": null,
             "cloud_flux2_dev/comfycloud": "flux2_dev", "cloud_flux2_klein_9b/comfycloud": "flux2_klein_9b", "cloud_flux2_klein_9b/comfycloud.text": "flux2_klein_9b",
             "cloud_flux2_klein_9b_multi/comfycloud": "flux2_klein_9b", "cloud_ideogram_4/comfycloud": null, "cloud_krea_2_turbo/comfycloud": null,

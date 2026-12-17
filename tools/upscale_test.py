@@ -167,7 +167,7 @@ return { layer: out.layer.id, status: ed.status };
     ("the_shipped_recipes_are_listed_with_their_task_and_factors", """
 const list = await run("list_recipes");
 const ups = list.recipes.filter((r) => r.task === "upscale");
-const want = ["clarity_upscaler", "magnific_creative", "magnific_precision", "nano_banana_3_upscale", "recraft_creative", "recraft_crisp", "rtx_vsr_cloud", "rtx_vsr_local", "seedvr2", "topaz_creative", "topaz_generative", "topaz_precision", "upscale_model_local"];
+const want = ["clarity_upscaler", "kandinsky_imagesr_local", "magnific_creative", "magnific_precision", "nano_banana_3_upscale", "recraft_creative", "recraft_crisp", "rtx_vsr_cloud", "rtx_vsr_local", "seedvr2", "topaz_creative", "topaz_generative", "topaz_precision", "upscale_model_local"];
 const ids = ups.map((r) => r.id).sort();
 if (JSON.stringify(ids) !== JSON.stringify(want)) throw new Error("upscale recipes: " + ids.join(", "));
 const mc = ups.find((r) => r.id === "magnific_creative");
@@ -181,6 +181,9 @@ if (mc.limits !== undefined) throw new Error("an API upscaler names ComfyUI limi
 // RTX Video Super Resolution on Comfy Cloud (U3): an API upscaler under the family Upscale, 1 to 4
 const rc = ups.find((r) => r.id === "rtx_vsr_cloud");
 if (rc.mode !== "api" || rc.provider !== "comfycloud" || JSON.stringify(rc.providers) !== '["comfycloud"]' || rc.family !== "Upscale" || !rc.factor || rc.factor.fixed !== false || rc.factor.default !== 2 || rc.factor.min !== 1 || rc.factor.max !== 4 || rc.usesPrompt !== false || rc.limits !== undefined) throw new Error("RTX Video Super Resolution (Comfy Cloud): " + JSON.stringify(rc));
+// Kandinsky ImageSR 2.0 on ComfyUI: 1, 2 or 4, 2 by default, its limits (docs/RECIPES.md)
+const kd = ups.find((r) => r.id === "kandinsky_imagesr_local");
+if (kd.mode !== "local" || kd.provider !== null || !kd.factor || kd.factor.fixed !== false || JSON.stringify(kd.factor.steps) !== "[1,2,4]" || kd.factor.default !== 2 || JSON.stringify(kd.limits) !== JSON.stringify({ min: 64, max: 4096, out: 8192 })) throw new Error("Kandinsky ImageSR: " + JSON.stringify(kd));
 if (list.recipes.some((r) => r.task !== "upscale" && r.factor !== undefined)) throw new Error("an edit recipe carries a factor");
 const gen = list.recipes.filter((r) => r.task === "edit").length;
 const provs = await window.scumble.providers.list();
@@ -221,9 +224,9 @@ await wait(60);
 const dlg = document.getElementById("up-dialog");
 if (!dlg.open) throw new Error("the dialog did not open");
 const recs = Array.from(document.getElementById("up-recipe").options).map((o) => o.value);
-// the thirteen upscale recipes (RTX Video Super Resolution on ComfyUI since U1, on Comfy Cloud since U3, Nano Banana 3
-// Upscale since 0.1.62) and the Realism Pass (task "pass", R3b)
-if (recs.length !== 14 || !recs.includes("nano_banana_3_upscale") || !recs.includes("realism_pass") || !recs.includes("rtx_vsr_local") || !recs.includes("rtx_vsr_cloud")) throw new Error("the dialog lists " + recs.length + " recipes: " + recs.join(", "));
+// the fourteen upscale recipes (RTX Video Super Resolution on ComfyUI since U1, on Comfy Cloud since U3, Nano Banana 3
+// Upscale since 0.1.62, Kandinsky ImageSR 2.0 on ComfyUI) and the Realism Pass (task "pass", R3b)
+if (recs.length !== 15 || !recs.includes("kandinsky_imagesr_local") || !recs.includes("nano_banana_3_upscale") || !recs.includes("realism_pass") || !recs.includes("rtx_vsr_local") || !recs.includes("rtx_vsr_cloud")) throw new Error("the dialog lists " + recs.length + " recipes: " + recs.join(", "));
 if (document.getElementById("up-recipe").value !== "topaz_precision") throw new Error("the selected upscale recipe is not preselected");
 if (!document.getElementById("up-scope-sel").checked) throw new Error("with a selection the dialog does not start on it");
 const pick = (id) => { const s = document.getElementById("up-recipe"); s.value = id; s.dispatchEvent(new Event("change")); };
@@ -601,6 +604,75 @@ try {
     if (fake) { try { await run("remove_layer", { doc: window.__u, layer: fake.id }); } catch (_) { /* gone */ } }
     try { await run("set_crop", { doc: window.__u, context: saved.crop.context, feather: saved.crop.feather }); } catch (_) { /* gone */ }
     // the window's recipe as the step found it, through the shell (CLAUDE.md: a gate that switches a recipe puts it back)
+    if (recipe0 && (!host.recipe || host.recipe.id !== recipe0.id)) host.shell.selectRecipe(recipe0.id, recipe0.kind === "provider" ? recipe0.provider : undefined);
+}
+"""),
+    # Kandinsky ImageSR 2.0 on the user's ComfyUI (recipes/kandinsky_imagesr_local.json): the dialog's factor row 1 / 2 / 4
+    # (2 by default) and the Creativity row, the factor queued as the node's word ("x4", comfyprompt.factorValue) with
+    # Creativity beside it, 3 refused before anything goes, and a server without the pack: the dialog's note and the
+    # host's refusal name the pack (needsPack). The server is stood in for; nothing is queued anywhere.
+    ("kandinsky_imagesr_queues_the_factor_as_the_node_word", """
+const ed = ednow(window.__u);
+const { api } = await import("./editor/host.js");
+const $ = (id) => document.getElementById(id);
+const pick = (id) => { const s = $("up-recipe"); s.value = id; s.dispatchEvent(new Event("change")); };
+const factors = () => Array.from($("up-factor").options).map((o) => +o.value);
+const r0 = host.shell.recipes().find((x) => x.id === "kandinsky_imagesr_local");
+if (!r0 || r0.kind === "provider" || r0.factor.input !== "sr|scale") throw new Error("the shipped recipe: " + JSON.stringify(r0 && r0.factor));
+const recipe0 = host.recipe;
+const saved = { connected: host.connected, objectInfo: host.objectInfo, ensure: host.ensureOnServer, queue: api.queuePrompt, np: host.nodeParams, crop: { context: ed.cropSettings.context, feather: ed.cropSettings.feather } };
+let sent = [], uploads = 0;
+const out = {};
+try {
+    host.connected = true;
+    const oi = {};
+    for (const n of r0.needs) oi[n] = { input: { required: {} } };
+    host.objectInfo = oi;
+    host.ensureOnServer = async () => { uploads++; return null; };
+    api.queuePrompt = async (n, body) => { sent.push(body); return { prompt_id: "gate-kandinsky" }; };
+    host.nodeParams = { ...saved.np, padding: 0, multiple_of: 8 };
+    host.shell.selectRecipe("kandinsky_imagesr_local");
+    if (!host.recipe || host.recipe.id !== "kandinsky_imagesr_local" || ed.genSettings.mode !== "local") throw new Error("not selected: " + (host.recipe && host.recipe.id));
+    const t = host.settingTargets(ed);
+    if (t.length !== 1 || t[0].node.title !== "Creativity" || t[0].inputName !== "creativity") throw new Error("the Settings rows: " + JSON.stringify(t.map((x) => [x.node.title, x.inputName])));
+    if (!ed.settings["1"] || ed.settings["1"].value !== 4) throw new Error("Creativity does not start at 4: " + JSON.stringify(ed.settings["1"]));
+    await run("set_settings", { doc: window.__u, values: { Creativity: 6 } });
+    await run("set_crop", { doc: window.__u, context: "manual", feather: "manual" });
+    await run("select_rect", { doc: window.__u, x: 64, y: 64, w: 120, h: 96 });
+    host.shell.openUpscale(ed);
+    pick("kandinsky_imagesr_local");
+    if ($("up-factor-row").hidden || JSON.stringify(factors()) !== "[1,2,4]" || $("up-factor").value !== "2" || $("up-go").disabled) throw new Error("the factor row: " + JSON.stringify({ hidden: $("up-factor-row").hidden, factors: factors(), value: $("up-factor").value, go: !$("up-go").disabled }));
+    $("up-cancel").click();
+    await wait(60);
+    await host.queueGenerate(ed, { factor: 4 });
+    if (sent.length !== 1) throw new Error("queued " + sent.length);
+    const sr = sent[0].output.sr.inputs;
+    if (sr.scale !== "x4" || sr.creativity !== 6 || JSON.stringify(sr.imagesr_model) !== JSON.stringify(["loader", 0])) throw new Error("the upscale node got " + JSON.stringify(sr));
+    if (sent[0].output.canvas.inputs.result_source_local !== "sr:0") throw new Error("the canvas node's result: " + sent[0].output.canvas.inputs.result_source_local);
+    if (host.recipe.prompt.sr.inputs.scale !== "x2" || host.recipe.prompt.sr.inputs.creativity !== 4) throw new Error("the run wrote into the recipe's own graph: " + JSON.stringify(host.recipe.prompt.sr.inputs));
+    sent = [];
+    await host.queueGenerate(ed, { factor: 1 });
+    if (sent.length !== 1 || sent[0].output.sr.inputs.scale !== "x1") throw new Error("1x: " + JSON.stringify(sent[0] && sent[0].output.sr.inputs));
+    out.sent = { x4: sr.scale, creativity: sr.creativity, x1: sent[0].output.sr.inputs.scale };
+    if (ed._localRuns) ed._localRuns.delete("gate-kandinsky");
+    sent = []; uploads = 0;
+    try { await host.queueGenerate(ed, { factor: 3 }); throw new Error("3 was queued"); } catch (err) { if (!/1, 2, 4, not 3/.test(String(err.message || err))) throw err; out.factor3 = String(err.message || err); }
+    // no pack on the server: the dialog's note and the run's refusal name it, nothing goes
+    host.objectInfo = { InpaintCanvas: oi.InpaintCanvas, ImageFromBatch: oi.ImageFromBatch };
+    host.shell.openUpscale(ed);
+    pick("kandinsky_imagesr_local");
+    const note = $("up-note").textContent;
+    $("up-cancel").click();
+    await wait(60);
+    if (!/Install the node pack Kandinsky ImageSR 2\.0 \(Comfy Registry id kandinsky-imagesr\) on that ComfyUI, then restart it\./.test(note)) throw new Error("the dialog's note: " + note);
+    try { await host.queueGenerate(ed, { factor: 2 }); throw new Error("queued without the pack"); } catch (err) { if (!/lacks these node types: LoadKandinskyImageSR, KandinskyImageSRUpscale\. Install the node pack Kandinsky ImageSR 2\.0/.test(String(err.message || err))) throw err; out.noPack = String(err.message || err); }
+    if (sent.length || uploads) throw new Error("a refusal went on: " + JSON.stringify({ sent: sent.length, uploads }));
+    return out;
+} finally {
+    host.connected = saved.connected; host.objectInfo = saved.objectInfo; host.ensureOnServer = saved.ensure; api.queuePrompt = saved.queue; host.nodeParams = saved.np;
+    if (ed._localRuns) ed._localRuns.delete("gate-kandinsky");
+    if ($("up-dialog").open) $("up-cancel").click();
+    try { await run("set_crop", { doc: window.__u, context: saved.crop.context, feather: saved.crop.feather }); } catch (_) { /* gone */ }
     if (recipe0 && (!host.recipe || host.recipe.id !== recipe0.id)) host.shell.selectRecipe(recipe0.id, recipe0.kind === "provider" ? recipe0.provider : undefined);
 }
 """),

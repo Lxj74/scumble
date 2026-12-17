@@ -82,6 +82,18 @@ export function wholePictureRefusal(r) {
 }
 
 /**
+ * What a ComfyUI upscaler's factor input takes for `factor`: the recipe's `factor.values` entry when it has one (a node
+ * whose factor is a choice of words, Kandinsky ImageSR's "x1" / "x2" / "x4"), else the number itself.
+ * @param {any} r
+ * @param {number} factor
+ * @returns {any}
+ */
+export function factorValue(r, factor) {
+    const v = r && r.factor && r.factor.values;
+    return v && typeof v === "object" && Object.prototype.hasOwnProperty.call(v, String(factor)) ? v[String(factor)] : factor;
+}
+
+/**
  * The prompt that upscales a stored picture with the recipe's graph: a copy of `r.prompt`; the canvas node keeps its id
  * and becomes `InpaintCanvasLoadRef { ref }` (its output 0 is an IMAGE like the canvas node's slot 0, so the links that
  * read `[canvas, 0]` read the picture); the Settings rows' values (`settings`: the editor's, `{ [index]: { value } }`)
@@ -116,7 +128,7 @@ export function wholePicturePrompt(r, ref, factor, settings) {
     const target = r.factor && typeof r.factor.input === "string" ? r.factor.input : "";
     if (factor != null && target) {
         const at = target.indexOf("|"), node = prompt[target.slice(0, at)];
-        if (node && node.inputs) node.inputs[target.slice(at + 1)] = factor;
+        if (node && node.inputs) node.inputs[target.slice(at + 1)] = factorValue(r, factor);
     }
     const res = /** @type {{ node: string, slot: number }} */ (resultOf(r));
     prompt[WHOLE_OUTPUT] = { class_type: "PreviewImage", inputs: { images: [res.node, res.slot] } };
@@ -442,16 +454,20 @@ export function wireUpsampler(prompt, r, o) {
 
 /**
  * The refusal of a recipe whose node types the server lacks, one line; `needsVersion` (the recipe's, node type -> the ComfyUI
- * release that brings it) adds what to install.
+ * release that brings it) and `needsPack` (node type -> the node pack that brings it, in words) add what to install.
+ * Scumble installs nothing: the line says what the user installs on their server.
  * @param {any} r
  * @param {string[]} missing
  */
 export function lacksNodesText(r, missing) {
     const base = `The server lacks these node types: ${missing.join(", ")}.`;
-    const map = r && r.needsVersion && typeof r.needsVersion === "object" ? r.needsVersion : null;
-    if (!map) return base;
-    const want = [...new Set(missing.filter((n) => Object.prototype.hasOwnProperty.call(map, n) && typeof map[n] === "string").map((n) => map[n]))];
-    return want.length ? `${base} This recipe needs ComfyUI ${want.join(" / ")} or newer.` : base;
+    const named = (field) => {
+        const map = r && r[field] && typeof r[field] === "object" ? r[field] : null;
+        return map ? [...new Set(missing.filter((n) => Object.prototype.hasOwnProperty.call(map, n) && typeof map[n] === "string" && map[n]).map((n) => map[n]))] : [];
+    };
+    const version = named("needsVersion"), packs = named("needsPack");
+    return base + (version.length ? ` This recipe needs ComfyUI ${version.join(" / ")} or newer.` : "")
+        + (packs.length ? ` Install the node pack ${packs.join(" and the node pack ")} on that ComfyUI, then restart it.` : "");
 }
 
 // ---- Generate new as text to image on an edit graph (P-H3-Image) ----------------------------------------------------

@@ -1,0 +1,25 @@
+{
+  "id": "kandinsky_imagesr_local",
+  "name": "Kandinsky ImageSR 2.0 (ComfyUI)",
+  "task": "upscale",
+  "description": "Kandinsky ImageSR 2.0 on your own ComfyUI: a one-step diffusion upscaler that restores and adds fine detail, no prompt. 1× refines at the picture's own size, 2× and 4× enlarge; Creativity 0 keeps closest to the picture, 8 invents the most (4 is the model's default). Needs the node pack Kandinsky ImageSR 2.0 (Comfy Registry id kandinsky-imagesr), which you install there, and a CUDA card with bfloat16; the first run downloads the model (about 8 GB) from Hugging Face. MIT licence. The answer may be at most 8192 px on the long side.",
+  "mode": "local",
+  "canvas": "canvas",
+  "result": "sr:0",
+  "needs": ["InpaintCanvas", "ImageFromBatch", "LoadKandinskyImageSR", "KandinskyImageSRUpscale"],
+  "needsPack": {
+    "LoadKandinskyImageSR": "Kandinsky ImageSR 2.0 (Comfy Registry id kandinsky-imagesr)",
+    "KandinskyImageSRUpscale": "Kandinsky ImageSR 2.0 (Comfy Registry id kandinsky-imagesr)"
+  },
+  "factor": { "default": 2, "min": 1, "max": 4, "steps": [1, 2, 4], "values": { "1": "x1", "2": "x2", "4": "x4" }, "input": "sr|scale" },
+  "limits": { "min": 64, "max": 4096, "out": 8192 },
+  "settings": [
+    { "index": 1, "node": "sr", "input": "creativity", "label": "Creativity", "spec": ["INT", { "default": 4, "min": 0, "max": 8, "step": 1 }] }
+  ],
+  "prompt": {
+    "canvas": { "class_type": "InpaintCanvas", "inputs": { "padding": 64, "target_size": 0, "feather": 16, "multiple_of": 8 } },
+    "img0": { "class_type": "ImageFromBatch", "inputs": { "image": ["canvas", 0], "batch_index": 0, "length": 1 } },
+    "loader": { "class_type": "LoadKandinskyImageSR", "inputs": { "model": "kandinskylab/Kandinsky-ImageSR-2.0", "transformer_weights": "", "compile_vae_decoder": false, "compile_vae_encoder": false, "compile_dit": false, "attention": "native" } },
+    "sr": { "class_type": "KandinskyImageSRUpscale", "inputs": { "imagesr_model": ["loader", 0], "image": ["img0", 0], "scale": "x2", "creativity": 4 } }
+  }
+}

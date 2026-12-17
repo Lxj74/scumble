@@ -148,7 +148,7 @@ function canvasOutputNames(workflow) {
 }
 
 // What a recipe file keeps of the recipe a graph was opened from: the fields its graph does not hold
-const GRAPH_KEEPS = ["description", "family", "task", "refs", "models", "presets", "factor", "limits", "boxes", "edit", "upsampler", "loras", "newImage", "promptRequired", "needsVersion"];
+const GRAPH_KEEPS = ["description", "family", "task", "refs", "models", "presets", "factor", "limits", "boxes", "edit", "upsampler", "loras", "newImage", "promptRequired", "needsVersion", "needsPack"];
 
 /**
  * The graph of ComfyUI's page -> a recipe to save (docs/PLAN_COMFY_VIEW.md §2.3, item 35 V3). `output` is the API
@@ -714,7 +714,11 @@ function detach(recipe) {
     const ft = recipe.task === "upscale" && recipe.factor && typeof (/** @type {any} */ (recipe.factor)).input === "string" ? String((/** @type {any} */ (recipe.factor)).input) : "";
     if (ft) {
         const at = ft.indexOf("|"), node = prompt[ft.slice(0, at)];
-        const held = node && node.inputs ? node.inputs[ft.slice(at + 1)] : undefined;
+        const raw = node && node.inputs ? node.inputs[ft.slice(at + 1)] : undefined;
+        // a factor held as a word (Kandinsky ImageSR's "x2") is named by its number
+        const words = (/** @type {any} */ (recipe.factor)).values;
+        const word = words && typeof words === "object" ? Object.keys(words).find((k) => words[k] === raw) : undefined;
+        const held = word !== undefined ? +word : raw;
         notes.push(`the Comfy Cloud copy runs at the factor its graph holds${held != null ? ` (${held}×)` : ""}; change it in its graph`);
     }
     // where the LoRAs go: the recipe's declaration as a field of the Cloud copy's variant (item 50, docs/PLAN_LORAS.md §3.5)

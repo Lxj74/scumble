@@ -204,8 +204,22 @@ function comfyFactor(r) {
         if (want && want.input !== undefined) console.warn(`${r.id}: factor.input ${JSON.stringify(want.input)} names no node of its graph; the factor is fixed`);
         return { ...FACTOR_DEFAULT, fixed: true };
     }
-    const f = upscaleFactor(/** @type {Recipe} */ ({ id: r.id, factor: { ...want, fixed: false } }), /** @type {ProviderVariant} */ ({}));
-    return { ...f, input: want.input, fixed: false };
+    // `values`: what the input takes for each factor when it is a choice of words (Kandinsky ImageSR's "x1" / "x2" /
+    // "x4"); then only those factors are offered, and a factor without its word is dropped
+    /** @type {Record<string, string | number> | null} */
+    let values = null;
+    if (want.values !== undefined) {
+        const v = want.values && typeof want.values === "object" && !Array.isArray(want.values) ? want.values : {};
+        for (const [k, x] of Object.entries(v)) {
+            if (Number.isFinite(+k) && +k >= 1 && (typeof x === "string" || Number.isFinite(x))) (values || (values = {}))[String(+k)] = x;
+        }
+        if (!values) console.warn(`${r.id}: factor.values ${JSON.stringify(want.values)} holds no factor with its value; the factor goes as a number`);
+    }
+    const steps = values ? (Array.isArray(want.steps) ? want.steps.map(Number) : Object.keys(values).map(Number)).filter((x) => String(x) in values) : want.steps;
+    const f = upscaleFactor(/** @type {Recipe} */ ({ id: r.id, factor: { ...want, ...(values ? { steps } : {}), fixed: false } }), /** @type {ProviderVariant} */ ({}));
+    if (values && f.steps) return { ...f, values, input: want.input, fixed: false };
+    const { values: _drop, ...plain } = /** @type {any} */ (f);
+    return { ...plain, input: want.input, fixed: false };
 }
 
 /**
