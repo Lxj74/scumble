@@ -83,7 +83,7 @@ code.
   chain, the post's shape, and the Vercel trap (commit the website with its own identity, never the `DenRakEiw`
   noreply address of this repo, and no `Co-Authored-By` trailer: a second author blocks a Hobby deploy).
 
-## Where things stand (2026-12-11: 0.1.64 released, on the MCP Registry, submitted to the Store)
+## Where things stand (2026-12-17: 0.1.64 released; 0.1.65 prepared, not tagged)
 
 The hand-overs of 2026-10-13 to 2026-11-19 (0.1.47 to 0.1.58) are in `docs/HISTORY.md`, verbatim, under "Where things
 stand, 2026-10-13 to 2026-11-19" (moved on 2026-11-19; the user: "kannst du nochmal die claude.md aufräumen"). Read a
@@ -139,7 +139,7 @@ written down anywhere.
   --enable-manager`; three packs fail at import as before: `dlss`, `inpaint`, `comfyui-tosvg`); the live node folder
   is at `f7f278f` (the 0.1.57 editor); the node on the Comfy Registry is 0.4.1, Active; the Store's live version is
   0.1.57.
-- **Counts:** 135 MCP tools on `main` (124 in 0.1.60), 137 on the branch `variants` (V5: `set_variant`, `edit_variants`). `mcp-publisher` 1.8.1 lay in session `2d41a0a1`'s scratchpad `mcppub/` (a scratchpad can
+- **Counts:** 137 MCP tools on the 0.1.65 branch (V5: `set_variant`, `edit_variants`; 135 on `main`, 124 in 0.1.60). `mcp-publisher` 1.8.1 lay in session `2d41a0a1`'s scratchpad `mcppub/` (a scratchpad can
   be gone: download it again then).
 
 - **0.1.61 is out** (2026-12-04, tag v0.1.61 on `36502baa`, published 07:03:54Z; the user: "ok, mach den release"):
@@ -197,6 +197,36 @@ written down anywhere.
   user: "wir haben ja jetzt macos release"): the Mac row in `tools/release_notes.py` (and v0.1.64's body), the `sizes`
   job waits for the `mac` job, README, `docs/MANUAL.md` (install chapter), `gh-pages` `95b14dcc`, the website
   (`Portfolio_vercel` `293c928`: the hub's macOS card, the FAQ, the facts, JSON-LD, `content.ts`; Vercel success).
+
+- **0.1.65 is prepared, not tagged** (2026-12-17, unattended; branch `claude/release-0-1-65-a726f1` in the worktree
+  `.claude/worktrees/release-0-1-65-a726f1`, off `main` `f344c74e`; `main`, F:\canvas's checkout, every remote, the
+  website, the MCP Registry and the Store untouched): merged `variants` (item 60, `446008b1`) as `1185ebf2` and
+  `kandinsky-imagesr` (`a71b68e7`) after it, both without a conflict; two tests red on main fixed at their causes
+  (`f3f950d4`: the MiniMax rows of the rewrite list stood after the aggregators', `openrouter_test.js`; the
+  OpenAI-compatible image recipe had no text shape, so Generate new was never offered for it: `compatimage` in
+  `recipes_store.js` `TEXT_PROVIDERS` and a variant with a Model row needs no fixed model id, `refs_layout_test.js`,
+  the tables of `recipes_test.js`, a check in `compatimage_test.js` that is red without it); `161b062b` the version and
+  CHANGELOG `## 0.1.65 - 2026-12-18` (variants, the Count, the one row, Compare, the commands, `.scumble` v3, Kandinsky
+  ImageSR 2.0, the OpenAI-compatible endpoint, MiniMax; `release_notes.py 0.1.65` and `updater_test.js` green);
+  `010231d3` the skins gate's real failure (Variants C's `--sc-fg-dim`, now `--sc-fg-2`). Gates `rel65` (71 gates, both
+  backends side by side, sequential editor, `--offline`): green but `log` (tiles) and `layered` (both), green on the
+  serial reruns `rel65r-on` / `rel65r-off`; `pxjobs` canvas refuses by design; `nodecopy` red on both since the live
+  node folder's `js/host.js` lacks `host.vlmLoaded` (since item 73, not this release; the node's next build). Built:
+  `dist/Scumble Setup 0.1.65.exe`, `dist/Scumble-0.1.65-portable-win-x64.zip`, then the exe gates `rel65-exe` (56
+  gates against `dist/win-unpacked/Scumble.exe`, both backends): `brush` canvas, `comfyview` / `layered` / `log` /
+  `videoframe` tiles red side by side, all green serially (`rel65-exer-on`, `rel65-exer-off`; `docs/TESTING.md`
+  2026-12-17); then `dist/Scumble-0.1.65.msix` (`npm run dist:store`, so `win-unpacked` is the Store layout now),
+  `dist/store-listing/whats-new-0.1.65.txt` and the post's draft `dist/release_0_1_65/post_v0-1-65.ts.txt` (all in the
+  worktree's `dist/`). `server.json` stays 0.1.64 (its `packages` entry needs the published `.mcpb`'s SHA-256).
+  No node build (the variants changed shipped editor files: the node's next build takes them, on the user's word).
+  **The user's yes then does:** `git -C F:/canvas merge --ff-only claude/release-0-1-65-a726f1` on `main` (F:\canvas is
+  on `variants`: switch to `main` first, or `git branch -f main claude/release-0-1-65-a726f1`), push `main`, tag
+  `v0.1.65` on that head and push the tag (`-c credential.helper= -c credential.helper='!gh auth git-credential'`),
+  `gh run watch` the build, check the draft's assets (Windows, portable zip, Linux, Mac, `.mcpb`), `gh release edit
+  v0.1.65 --draft=false`; `node tools/manual_sync.js` (the manual's new chapters Variants of a result, Compare) and the
+  post from the draft (its `time` from `publishedAt`, `hub.version` 0.1.65) in `F:\portfolio_web` with that repo's
+  own identity; `node tools/mcpb_build.js --server-json v0.1.65`, commit, `mcp-publisher publish` (device login);
+  the MSIX and the What's new text into Partner Center (the user's upload); close issue #16 with a note naming 0.1.65.
 
 **Open: the user's step or word**
 - **The Store update for 0.1.64 was submitted by the user on 2026-12-11** ("store update ist erledigt"; Partner Center

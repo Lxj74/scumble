@@ -1095,6 +1095,16 @@ Known flakes; **re-run before believing any of these**:
   the three steps by `SCUMBLE_EDITOR_ONLY`, and the full `editor` on tiles (149 steps, 215 s). Ruled out: the history
   change (its own test and every other gate green; the steps that failed read no undo state).
 
+- 2026-12-17 (0.1.65 prepared, `rel65` on the dev tree, 71 gates on both backends side by side, then `rel65-exe`, 56
+  gates against the exe): on the dev tree `log` (tiles) and `layered` (both) red side by side, green on the serial
+  reruns `rel65r-on` / `rel65r-off`; `skins` was a real failure (Variants C's Count read `--sc-fg-dim`, no token;
+  fixed `010231d3`); `pxjobs` on canvas refuses by design ("phase R measures the tile engine", green on tiles);
+  `nodecopy` red on both because the live node folder's own `js/host.js` (0.1.57 editor) lacks `host.vlmLoaded`,
+  which the editor calls since item 73 (4a0a58fd): the node's next build needs it, not a regression of this release.
+  Against the exe: `brush` (canvas, "the spacing change did not persist"), `comfyview` (tiles, the control step),
+  `layered`, `log`, `videoframe` (tiles, `a_video_without_a_duration` "the fixture had a duration") red side by side,
+  all green on the serial reruns `rel65-exer-on` / `rel65-exer-off`.
+
 - 2026-12-10 (0.1.64's exe gates, `rel64-exe`, 53 gates on both backends side by side, the serial part `comfyrouter
   cloudjobs mcp mcpb` included): `brush` (canvas, out of its 420 s after the reader part, as 2026-10-19), `layered`
   (both: arena slots 83 > 80 after the parted ORA reader; the renderer grew 203 MB on the crafted bomb) and `log`
