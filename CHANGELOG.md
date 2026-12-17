@@ -2,14 +2,47 @@
 
 What changed in each release, for the people who use Scumble. The release on GitHub carries
 the section for its version; `docs/` and the commit history hold the technical detail.
-## Unreleased
+## 0.1.65 - 2026-12-18
 
+- **Variants of a result.** A run on the area of a result layer lands as a variant of that layer, not as a new layer
+  on top: the status line says "Result 2 is variant 2 of 2 of Result 1", and the new variant is made from the picture
+  under the layer (the other variants stay out of the crop and of the colour match). *Same area again* (under Highres
+  fix) chooses a variant (the default) or a new layer; Shift+click on Generate or Ctrl+Shift+Enter makes a new layer
+  once. Queued runs on your ComfyUI on one area land as one layer with that many variants; *Each area* twice gives each
+  area two variants. Two small spots whose crops share one box are not joined as variants of each other: the
+  selection decides.
+- **A Count beside Generate** (1 to 8): one click makes that many runs on the same area, each with its own seed, and
+  they land as variants of one layer (as that many layers with Shift, or with *Same area again* set to a new layer).
+  Runs on an API model go one after another and Cancel stops the rest; runs on your ComfyUI are queued at once; *Each
+  area* makes that many per area.
+- **One row per layer with variants.** The Layers panel shows such a layer once, with ◀ k/n ▶; Alt+, and Alt+. step
+  through the variants. Its menu keeps, discards or splits them, and two or more result layers join as variants.
+  Delete, merge, move, group, solo and *Show all layers* treat the set as one row (a merge keeps the variant shown);
+  the History panel marks each variant and shows it on a click; PSD and ORA exports hold the variant shown.
+- **Compare in two modes**: two results, or two variants of one layer, side by side (the other areas' results stay in
+  the picture; Alt+, and Alt+. step the right side through the variants), and the picture without and with a layer,
+  from a button beside the before / after view or the layer menu's *Compare without this layer*. Esc ends either; the
+  divider keeps its place. The manual has new chapters on variants and on Compare.
+- **Agents and the assistant know variants.** `list_layers` and `status` list a layer with variants once, with its
+  `variants`; the new commands `set_variant` (show another variant) and `edit_variants` (remove, keep, split, join);
+  `compare` takes two results or two variants (`a`, `b`), a layer without and with it (`layer`) and the divider's
+  `split`; `remove_layer` takes a layer with all its variants; `generate` takes `as` (`auto`, `layer`, `variant`) and
+  `count`, and says how each result landed. 137 MCP tools. The assistant asks before it merges down a layer with
+  variants.
+- Documents with variants are saved as `.scumble` format version 3; an older Scumble opens a set as plain layers with
+  the same picture.
+- **Kandinsky ImageSR 2.0 on your own ComfyUI**: a one-step diffusion upscaler without a prompt, 1× (refine at the
+  picture's own size), 2× or 4×, with a *Creativity* setting from 0 to 8, on the selection or the whole picture. It
+  needs the node pack Kandinsky ImageSR 2.0 (Comfy Registry id `kandinsky-imagesr`) and a CUDA card on that ComfyUI;
+  the first run downloads the model, about 8 GB. Not run yet. A server without a recipe's node pack now gets a line
+  that names the pack to install.
 - **Any OpenAI-compatible image endpoint** (issue #16): the recipe *OpenAI-compatible image endpoint* sends to an
   address you type in Settings › API providers (row *OpenAI-compatible images*, a key there only if your host asks for
   one), with the model id in its *Model* row. The pictures go as data URIs in a JSON body or as files (*Body*), one
   reference as `image2`, all pictures as one list, or none (*Second picture*); no `n` is sent; `b64_json` or a `url`
   comes back. No mask: the whole crop is rendered again and your selection limits what lands. The address never comes
-  from a recipe, so an imported recipe cannot send your key elsewhere. Not run against a real endpoint yet.
+  from a recipe, so an imported recipe cannot send your key elsewhere. Generate new goes to `/images/generations`
+  (with reference layers shown, to `/images/edits` with the references alone). Not run against a real endpoint yet.
 - **MiniMax M4 and M3.1 Flash** for the assistant and for prompt upsampling, on the MiniMax key you may already have
   for MiniMax-H3-Image (Settings › API providers, now named *MiniMax (Hailuo)*). Both see pictures and always think
   before they answer; the assistant asks for high effort, upsampling for low. An empty balance or a refused key says so
