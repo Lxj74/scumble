@@ -271,7 +271,7 @@ export class DisplayPart {
     glCompositeUsable(opts) {
         if (this.compositorOff || opts.forRun || opts.controlOnly) return false;
         if (opts.baseOnly) return !!this.compositor();   // the peek: no layer is drawn, so nothing of theirs can refuse
-        if (this.compareShow || this.peekBase) return false;
+        if (this.compareShow || this.compareHide || this.peekBase || this._omit || (opts.omit && opts.omit.length)) return false;
         if (this.pending) return false;                       // a transform draws with a mesh
         if (this.pointer && this.pointer.layer) return false;  // a live stroke preview changes every frame
         for (const l of this.layers) {

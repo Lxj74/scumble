@@ -581,3 +581,34 @@ and answered "ok, dann lass uns das noch bauen und dann machen wir nen release".
   - **Session C** comes after V2 (it needs the landing): about 0.5-1 day (inferred), Normal tier, steps in the
     `variants` gate (an API count of 3 on the loopback provider: one set of three, three seeds sent; a local count of 3
     on the stubbed queue: one set of three; Cancel after the first: one plain layer and no more requests).
+
+## 13. As built
+
+**V0, 2026-12-17 (branch `variants`).** `passShows(l, opts)` in `inpaint_ed_composite.js` (beside `shown`) is the one rule
+of the five walks that repeated the two `compareShow` lines: `drawLayersInto`, `boxReach`, `stackPlan`, `passStores`
+(`inpaint_ed_stack.js`) and `nextIsFilterLayer` (`inpaint_ed_filters.js`); `drawComposite`'s filter check asks it too.
+`omit` is **an array of layer ids** (JSON-safe: `compositeCanvas` keys on `JSON.stringify(opts)`, where a Set would read
+`{}`). A walk with `omit` holds it in `this._omit` for its synchronous run (restored in its `finally`), so the nested
+passes under it (a filter's input, `belowColourStats`, `pictureStats`, `sampledMatchStats`: they call `sampleRegion`
+with only `{ forRun, upTo }`) leave the same layers out without threading. **Caches:** every cache stamped with
+`compositeVersion` that a walk can fill (`compositeCanvas`' `flatCache`, `filteredCanvas`' `_fcache*`,
+`_bcstats*`, `_picStats*`, `_mcache*`, `_mstats`, `_mstatsSample*`) is stamped with `cacheVersion()` instead:
+`compositeVersion`, plus `":" + ids` while a pass leaves layers out, so a pass without a layer never takes an entry of
+the picture with it nor leaves one behind (the relabels in `bumpComposite` and the match's strength tick only move
+numeric stamps, so the omit entries just age out). `holdStack(plan, { omit })` stamps the stack's colour-match statistics
+with `cacheVersion(omit)`. `omit` reaches `boxReach`, `stackPlan`, `passStores`, `holdStack`, `holdRunStack`,
+`readBoxBytes`, `readBox`, `stackSource`, `bandPlan` / `bandSource` (their `o` kept it out before) and, through opts,
+`flattenToCanvas`, `compositeCanvas`, `sampleRegion`, `encodeComposite`, `uploadComposite`. `belowSignature` holds
+`_omit`, `compareHide`, `compareLocal` and a member's `vset:vshown`; `sceneSignature` and the two `readSig` in
+`host_pictures.js` / `host_relight.js` hold `compareHide`, `compareLocal`. `glCompositeUsable` refuses while
+`compareHide` or an omit is on. Not touched: `snapTargets` (`inpaint_ed_geometry.js`, its own compare rule; V4), the
+local run's `uploaded.baseHash` slot (V2, §9 trap 2), `compareHide` / `compareLocal` are never set outside the test.
+The editor step `a_pass_without_a_layer_equals_the_picture_with_it_hidden`: a base, the omitted layer, a colour-matched
+layer over it and a blur filter; on `readBoxBytes` (tiles: the stack program; canvas: the flatten), `flattenToCanvas`,
+`compositeCanvas`, a sampled `sampleRegion` at 0.5, and on tiles `readBox` and `encodeComposite`: the pass without the
+layer equals the picture with it hidden byte for byte, and the picture with it read again is unchanged (no cache taken
+over); then Compare's side against the picture with that result alone, and `compareLocal`'s rule. Mutation round, seven
+mutants, each against a fresh instance, all killed by the step: the omit line, `cacheVersion` plain, `stackPlan`'s omit,
+`holdStack`'s stamp, the walk's `_omit` not held, the compare branch inverted, `compareLocal` ignored.
+`build_node.py --check`: only the known stale px files (the node is behind; no host member added).
+**Next: V1** (§8): `renderer/editor/variants.js` and the format.

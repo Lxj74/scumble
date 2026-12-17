@@ -38,10 +38,10 @@ export class MatchPart {
         const key = JSON.stringify([m.strength, m.source, layer.x, layer.y, layer.w, layer.h, out0.width, out0.height, skip]);
         const slot = vp ? (vp.sample ? "_mcacheSample" : "_mcacheView") : "_mcache";
         const c = layer[slot];
-        if (c && c.version === this.compositeVersion && c.key === key) return c.canvas;
+        if (c && c.version === this.cacheVersion() && c.key === key) return c.canvas;
         const st = this.matchStats(layer, below, vp, out0, opts);
         const out = st && strength > 0 ? matchCanvas(out0, st, strength) : out0;
-        layer[slot] = { version: this.compositeVersion, key, canvas: out };
+        layer[slot] = { version: this.cacheVersion(), key, canvas: out };
         return out;
     }
 
@@ -110,7 +110,7 @@ export class MatchPart {
         }
         const out = matchCanvas(src, st, strength);
         const region = { canvas: out, sw, sh, x: layer.x + rc.x * fx, y: layer.y + rc.y * fy, w: sw * rc.f * fx, h: sh * rc.f * fy };
-        layer[slot] = { version: this.compositeVersion, key, stats: st, canvas: out, region };
+        layer[slot] = { version: this.cacheVersion(), key, stats: st, canvas: out, region };
         return region;
     }
 
@@ -137,7 +137,7 @@ export class MatchPart {
         if (cx1 <= cx0 || cy1 <= cy0) return null;
         const key = JSON.stringify([m.strength, m.source, layer.x, layer.y, layer.w, layer.h, out0.width, out0.height, cx0, cy0, cx1, cy1]);
         const c = layer._mcacheSample;
-        if (c && c.version === this.compositeVersion && c.key === key && c.part) return c.part;
+        if (c && c.version === this.cacheVersion() && c.key === key && c.part) return c.part;
         const st = this.matchStats(layer, below, vp, out0);
         const cw = cx1 - cx0, ch = cy1 - cy0;
         let crop = out0;
@@ -147,7 +147,7 @@ export class MatchPart {
         }
         const out = st && strength > 0 ? matchCanvas(crop, st, strength) : crop;
         const part = { canvas: out, x: layer.x + cx0 / fx, y: layer.y + cy0 / fy, w: cw / fx, h: ch / fy };
-        layer._mcacheSample = { version: this.compositeVersion, key, canvas: out, part };
+        layer._mcacheSample = { version: this.cacheVersion(), key, canvas: out, part };
         return part;
     }
 
@@ -166,7 +166,7 @@ export class MatchPart {
         const skip = !!opts.skipFilters;
         const key = JSON.stringify([m.strength, m.source, layer.x, layer.y, layer.w, layer.h, skip]);
         const cached = layer._mstats;
-        if (cached && cached.version === this.compositeVersion && cached.key === key) return cached.stats;
+        if (cached && cached.version === this.cacheVersion() && cached.key === key) return cached.stats;
         below = typeof below === "function" ? below() : below;
         const s = Math.min(1, 256 / Math.max(layer.w, layer.h));
         const sw = Math.max(2, Math.round(layer.w * s)), sh = Math.max(2, Math.round(layer.h * s));
@@ -184,7 +184,7 @@ export class MatchPart {
         bctx.drawImage(below, (layer.x - padImg) * bs, (layer.y - padImg) * bs, (layer.w + 2 * padImg) * bs, (layer.h + 2 * padImg) * bs, 0, 0, pw, ph);
         const bd = bctx.getImageData(0, 0, pw, ph).data;
         const stats = this.statsOfMatch(layer, lay, ld, bd, pad);
-        layer._mstats = { version: this.compositeVersion, key, stats };
+        layer._mstats = { version: this.cacheVersion(), key, stats };
         return stats;
     }
 
@@ -250,7 +250,7 @@ export class MatchPart {
         const key = JSON.stringify([m.source, layer.x, layer.y, layer.w, layer.h, !!skipFilters]);
         const slot = forRun ? "_mstatsSampleRun" : "_mstatsSample";
         const c = layer[slot];
-        const valid = c && c.version === this.compositeVersion && c.key === key;
+        const valid = c && c.version === this.cacheVersion() && c.key === key;
         if (valid && (display || !c.provisional)) return c.stats;
         // the layer, masked, at the statistics' scale
         const { lay, ld, pad, pw, ph, fx, fy, box } = this.matchLayerPicture(layer, display);
@@ -263,7 +263,7 @@ export class MatchPart {
         const bd = bctx.getImageData(0, 0, pw, ph).data;
         const stats = this.statsOfMatch(layer, lay, ld, bd, pad);
         const sch = display && this.tileMode ? chainScheduler() : null;
-        const entry = { version: this.compositeVersion, key, stats, provisional: !!(sch && sch.pending) };
+        const entry = { version: this.cacheVersion(), key, stats, provisional: !!(sch && sch.pending) };
         layer[slot] = entry;
         const redraw = () => { this.sceneSig = null; this.drawSoon(); this.drawThumb(); };
         // an exact reader replaced the entry the screen drew with

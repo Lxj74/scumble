@@ -694,7 +694,7 @@ export class RelightPart {
         const parts = [this.pixelVersion, this.compositeVersion, this.width, this.height,
             this.canvas.width, this.canvas.height, Math.round(v.x * 8), Math.round(v.y * 8), v.scale, v.angle || 0,
             this.peekBase ? 1 : 0, this.compare ? `${this.compare.a}:${this.compare.b}:${this.compare.split}` : 0,
-            this.compareShow || 0, this.filterPreview || 0, this.viewTilt() || 0,
+            this.compareShow || 0, this.compareHide || 0, this.compareLocal || 0, this.filterPreview || 0, this.viewTilt() || 0,
             this.maskView ? `${this.maskView.id}:${this.maskView.mode}` : ""];
         for (const l of this.layers) {
             parts.push(l.id, this.shown(l) ? 1 : 0, l.opacity, l.blend, l.role, l.x, l.y, l.w, l.h,

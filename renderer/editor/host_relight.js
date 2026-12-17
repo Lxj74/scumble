@@ -45,7 +45,8 @@ export const HostRelightPart = {
         const skip = (l) => editor.isReference(l) || editor.isControl(l) || (l.kind !== "filter" && !l.visible) || (l.relightOf && l.relightOf === layer.id);
         const pv = (p) => (p ? `${objectId(p)}.${p.version || 0}` : "-");
         const readSig = (upTo) => {
-            const parts = [editor.width, editor.height, editor.pixelVersion || 0, pv(editor.basePx), editor.compareShow || ""];
+            const parts = [editor.width, editor.height, editor.pixelVersion || 0, pv(editor.basePx), editor.compareShow || "",
+                editor.compareHide || "", editor.compareLocal || ""];
             for (const l of editor.layers.slice(0, upTo)) {
                 // by id: an undo or redo of a layers step during the run rebuilds every layer object
                 if (editor.isReference(l) || editor.isControl(l) || l.id === layer.id || (l.relightOf && l.relightOf === layer.id)) continue;

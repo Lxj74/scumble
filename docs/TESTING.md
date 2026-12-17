@@ -1244,6 +1244,9 @@ Known flakes; **re-run before believing any of these**:
 - 2026-11-09 (the merge of K39, serial on tiles): `editor_test.py` `live_stroke_reaches_the_screen_before_the_release`
   took 344 s instead of its usual seconds, so the gate hit its 420 s limit (rc 124, no failed assertion; the same
   tree passed right after, that step 40 s). Other agents' instances were running; the cause was not looked into.
+  Again 2026-12-17 (`variants` V0, canvas, side by side and then serial: 343 s, 28 frames, rc 124 and a late
+  `closed_tabs_are_collected`); the same tree passed alone right after (159 s, that step 40 s). The user was at the
+  machine both times.
 - 2026-11-23 (item 77 step 2, both backends side by side, `e77s2-canvas`): `editor_test.py` on canvas stopped after
   `a_transform_says_it_baked_the_mask` (85 of 149 steps printed, no failed assertion) and the gate hit its 420 s limit
   (rc 124); the next step is `smudge_clone_and_heal_read_only_their_box`. The same tree passed 149 of 149 alone right

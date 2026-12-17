@@ -978,7 +978,7 @@ export class FiltersPart {
         const key = this.filterKey(layer, below, forRun, preview, vp, plain);
         const slot = vp ? (vp.sample ? "_fcacheSample" : "_fcacheView") : "_fcache";
         const c = layer[slot];
-        if (!keepSurface && c && c.version === this.compositeVersion && c.key === key) return c.canvas;
+        if (!keepSurface && c && c.version === this.cacheVersion() && c.key === key) return c.canvas;
         let input = below, scale = vp ? vp.sx : 1;
         if (vp && vp.crop && !isGLSurface(below)) {
             input = this.cropFilterInput(below, vp.crop);
@@ -1031,7 +1031,7 @@ export class FiltersPart {
             if (canvas !== input) releaseSurface(canvas);      // a filter that did nothing hands its input back
             canvas = flat;
         }
-        layer[slot] = { version: this.compositeVersion, key, canvas };
+        layer[slot] = { version: this.cacheVersion(), key, canvas };
         return canvas;
     }
 
@@ -1087,7 +1087,8 @@ export class FiltersPart {
     belowSignature(layer) {
         const index = this.layers.indexOf(layer);
         const parts = [this.width, this.height, sourceTag(this.basePx),
-            this.compareShow || "", this.filterPreview && this.filterPreview !== layer.id ? this.filterPreview : ""];
+            this.compareShow || "", this.compareHide || "", this.compareLocal || "", this._omit ? this._omit.join(",") : "",
+            this.filterPreview && this.filterPreview !== layer.id ? this.filterPreview : ""];
         for (const g of this.groups || []) parts.push(g.id, g.parent || "", g.visible === false ? 0 : 1);
         for (let i = 0; i < index; i++) {
             const l = this.layers[i];
@@ -1098,7 +1099,7 @@ export class FiltersPart {
                 if (r) filter += `:${r.seq || 0}:${r.visQuick ? r.visQuick.seq || 0 : "-"}:${(r.normals && r.normals.key) || ""}`;
                 if (this.mapsOf(l).length) filter += `@${this.mapsVersion || 0}`;
             }
-            parts.push(l.id, l.kind, l.role || "", this.shown(l) ? 1 : 0, l.opacity, l.blend || "", l.clip ? 1 : 0, l.group || "",
+            parts.push(l.id, l.kind, l.role || "", this.shown(l) ? 1 : 0, l.vset ? `${l.vset}:${l.vshown ? 1 : 0}` : "", l.opacity, l.blend || "", l.clip ? 1 : 0, l.group || "",
                 l.x, l.y, l.w, l.h, sourceTag(l.px), sourceTag(l.maskPx), l.maskOff ? 1 : 0,
                 l.match ? `${l.match.strength}:${l.match.source}` : "", filter);
         }
@@ -1112,11 +1113,11 @@ export class FiltersPart {
         if (!layer || !this.layers || !this.width || !this.height) return null;
         const slot = forRun ? "_bcstatsRun" : "_bcstats";
         const c = layer[slot];
-        if (c && c.version === this.compositeVersion) return c.stats;
+        if (c && c.version === this.cacheVersion()) return c.stats;
         const index = this.layers.indexOf(layer);
         const s = Math.min(1, 256 / Math.max(this.width, this.height));
         const small = this.sampleRegion("image", [0, 0, this.width, this.height], s, { forRun: !!forRun, upTo: Math.max(0, index) });
-        const entry = { version: this.compositeVersion, stats: colourStats(small) };
+        const entry = { version: this.cacheVersion(), stats: colourStats(small) };
         layer[slot] = entry;
         return entry.stats;
     }
@@ -1149,9 +1150,9 @@ export class FiltersPart {
         if (!this.width || !this.height) return null;
         const slot = forRun ? "_picStatsRun" : "_picStats";
         const c = this[slot];
-        if (c && c.version === this.compositeVersion) return c.stats;
+        if (c && c.version === this.cacheVersion()) return c.stats;
         const s = Math.min(1, 256 / Math.max(this.width, this.height));
-        const entry = { version: this.compositeVersion, stats: null };
+        const entry = { version: this.cacheVersion(), stats: null };
         this[slot] = entry;
         const upTo = this.layers ? this.layers.length : 0;
         const small = this.sampleRegion("image", [0, 0, this.width, this.height], s, { forRun: !!forRun, upTo });
@@ -1757,8 +1758,7 @@ export class FiltersPart {
     nextIsFilterLayer(i, forRun, end = this.layers.length) {
         for (let j = i + 1; j < end; j++) {
             const l = this.layers[j];
-            if (this.compareShow && l.kind === "result" && l.id !== this.compareShow) continue;
-            if ((!this.shown(l) && !(this.compareShow && l.id === this.compareShow)) || !l.px) continue;
+            if (!this.passShows(l) || !l.px) continue;
             if (l.kind === "filter") return true;
             if (forRun && (this.isControl(l) || this.isReference(l))) continue;
             return false;

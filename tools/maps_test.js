@@ -174,6 +174,8 @@ async function main() {
         clipTargetOf: InpaintEditor.prototype.clipTargetOf,
         clipBaseOf: InpaintEditor.prototype.clipBaseOf,
         passStores: InpaintEditor.prototype.passStores,
+        passShows: InpaintEditor.prototype.passShows,
+        omitOf: InpaintEditor.prototype.omitOf,
         hasOwnPixels: InpaintEditor.prototype.hasOwnPixels,
         mapsUnstored: InpaintEditor.prototype.mapsUnstored,
         scheduleAutosave() {},
@@ -221,6 +223,8 @@ async function main() {
         shown: (l) => l.visible !== false,
         matchActive: () => false,
         drawComposite: InpaintEditor.prototype.drawComposite,
+        passShows: InpaintEditor.prototype.passShows,
+        omitOf: InpaintEditor.prototype.omitOf,
         drawLayersInto: (ctx, opts) => { drawLayersOpts = opts; },
     };
 

@@ -11896,6 +11896,107 @@ try {
 } finally { await run("close_document", { doc: d.id, force: true }); }
 return out;
 """),
+    ("a_pass_without_a_layer_equals_the_picture_with_it_hidden", """
+// PLAN_VARIANTS V0 (item 60): every walk of the stack asks one rule (passShows), and a pass may leave layers out
+// (`omit`: a variant's run is made from the picture under its layer). On every read path the composite with `omit` of a
+// layer equals the composite with that layer hidden, byte for byte; and a pass without the layer leaves no cache entry
+// behind that the picture with it would take (a colour-matched layer above it and a blur filter read what is below them).
+const d = await run("new_document");
+const ed = ednow(d.id);
+host.shell.activate(ed);
+const W = 480, H = 320;
+const out = { tiles: !!ed.tileMode };
+try {
+    await run("new_canvas", { width: W, height: H, doc: d.id });
+    {
+        const base = document.createElement("canvas"); base.width = W; base.height = H;
+        const x = base.getContext("2d");
+        const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#d08060"); g.addColorStop(1, "#204070");
+        x.fillStyle = g; x.fillRect(0, 0, W, H);
+        Object.defineProperty(base, "naturalWidth", { value: W }); Object.defineProperty(base, "naturalHeight", { value: H });
+        await ed.setBase({ filename: "omit_test.png", subfolder: "inpaint_canvas", type: "input" }, base, { keepLayers: false });
+    }
+    const A = await run("add_paint_layer", { name: "Omitted", doc: d.id });
+    await run("draw_shape", { kind: "rectangle", x: 60, y: 40, w: 200, h: 160, fill_color: "#ff2010", layer: A.id, doc: d.id });
+    const M = await run("add_paint_layer", { name: "Matched", doc: d.id });
+    await run("draw_shape", { kind: "rectangle", x: 150, y: 110, w: 140, h: 120, fill_color: "#30c040", layer: M.id, doc: d.id });
+    await run("set_layer", { layer: M.id, match: 100, match_source: "surroundings", doc: d.id });
+    const F = await run("add_filter", { type: "blur", params: { radius: 3 }, doc: d.id });
+    const box = [40, 30, 360, 280];
+    const bw = box[2] - box[0], bh = box[3] - box[1];
+    const bytesOf = (c) => c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data.slice();
+    const cropOf = (c) => { const k = document.createElement("canvas"); k.width = bw; k.height = bh; k.getContext("2d").drawImage(c, -box[0], -box[1]); return bytesOf(k); };
+    const pngBytes = async (r) => { const bm = await createImageBitmap(r.blob); const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; c.getContext("2d").drawImage(bm, 0, 0); return bytesOf(c); };
+    const omit = [A.id];
+    const paths = {
+        readBoxBytes: async (o) => new Uint8ClampedArray((await ed.readBoxBytes(box, { forRun: true, ...o })).data).slice(),
+        flatten: async (o) => cropOf(ed.flattenToCanvas({ forRun: true, ...o })),
+        compositeCanvas: async (o) => cropOf(ed.compositeCanvas({ forRun: true, ...o })),
+        sampled: async (o) => bytesOf(ed.sampleRegion("image", box, 0.5, { forRun: true, ...o })),
+    };
+    if (ed.tileMode) {
+        paths.readBox = async (o) => bytesOf(ed.readBox(box, { forRun: true, ...o }));
+        paths.encode = async (o) => { const r = await ed.encodeComposite({ forRun: true, ...o }); return r ? pngBytes(r) : null; };
+    }
+    const differ = (a, b) => { if (!a || !b) return a === b ? 0 : -1; if (a.length !== b.length) return -2; let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n; };
+    const withA = {}, without = {}, after = {}, hidden = {};
+    // the picture with the layer, read first on every path, so its caches are warm when the pass without it runs
+    for (const [k, f] of Object.entries(paths)) withA[k] = await f({});
+    for (const [k, f] of Object.entries(paths)) without[k] = await f({ omit });
+    for (const [k, f] of Object.entries(paths)) after[k] = await f({});
+    await run("set_layer", { layer: A.id, visible: false, doc: d.id });
+    for (const [k, f] of Object.entries(paths)) hidden[k] = await f({});
+    await run("set_layer", { layer: A.id, visible: true, doc: d.id });
+    out.paths = {};
+    for (const k of Object.keys(paths)) {
+        out.paths[k] = { changes: differ(withA[k], hidden[k]), omit: differ(without[k], hidden[k]), kept: differ(after[k], withA[k]) };
+        if (!withA[k]) { out.paths[k].none = true; continue; }
+        if (!(out.paths[k].changes > 0)) throw new Error(k + ": hiding the layer changed nothing, the test proves nothing: " + JSON.stringify(out.paths[k]));
+        if (out.paths[k].omit !== 0) throw new Error(k + ": the pass without the layer is not the picture with it hidden: " + JSON.stringify(out.paths[k]));
+        if (out.paths[k].kept !== 0) throw new Error(k + ": the picture with the layer changed after a pass without it (a cache): " + JSON.stringify(out.paths[k]));
+    }
+    // the same pass without the layer run again after the picture with it: still its own cache entries
+    const again = await paths.compositeCanvas({ omit });
+    if (differ(again, hidden.compositeCanvas) !== 0) throw new Error("compositeCanvas without the layer, read again, took the picture with it");
+    // the stack walks' rule: Compare's without side and a set's local side
+    ed.compareHide = A.id;
+    const ch = ed.passShows(A) === false && ed.passShows(ed.layers.find((l) => l.id === M.id)) === true;
+    ed.compareHide = null;
+    if (!ch) throw new Error("compareHide does not hide the layer alone");
+    if (ed._omit) throw new Error("a walk left its omit behind: " + JSON.stringify(ed._omit));
+    out.filter = F && F.id ? true : F;
+    // Compare's side, through the same rule: the side's result is drawn even while it is hidden, every other result
+    // layer is not (two plain results); with `compareLocal` (two variants of one set) only the set's other members are not
+    const B = await run("add_paint_layer", { name: "Other result", doc: d.id });
+    await run("draw_shape", { kind: "rectangle", x: 280, y: 60, w: 120, h: 150, fill_color: "#2050ff", layer: B.id, doc: d.id });
+    const la = ed.layers.find((l) => l.id === A.id), lb = ed.layers.find((l) => l.id === B.id), lm = ed.layers.find((l) => l.id === M.id);
+    la.kind = "result"; lb.kind = "result";
+    try {
+        await run("set_layer", { layer: A.id, visible: false, doc: d.id });
+        ed.compareShow = A.id;
+        const cmp = cropOf(ed.flattenToCanvas({ forRun: true }));
+        ed.compareShow = null;
+        await run("set_layer", { layer: A.id, visible: true, doc: d.id });
+        const both = cropOf(ed.flattenToCanvas({ forRun: true }));
+        await run("set_layer", { layer: B.id, visible: false, doc: d.id });
+        const ref = cropOf(ed.flattenToCanvas({ forRun: true }));
+        out.compare = { side: differ(cmp, ref), withOther: differ(both, ref) };
+        if (out.compare.side !== 0 || !(out.compare.withOther > 0)) throw new Error("Compare's side is not the picture with its result alone: " + JSON.stringify(out.compare));
+        await run("set_layer", { layer: B.id, visible: true, doc: d.id });
+        la.vset = "Vt"; lb.vset = "Vt";
+        ed.compareShow = A.id; ed.compareLocal = "Vt";
+        const local = [ed.passShows(la), ed.passShows(lb), ed.passShows(lm)];
+        lb.vset = "Vu";
+        local.push(ed.passShows(lb));
+        ed.compareLocal = null;
+        local.push(ed.passShows(lb));
+        ed.compareShow = null;
+        out.local = local;
+        if (JSON.stringify(local) !== "[true,false,true,true,false]") throw new Error("compareLocal: " + JSON.stringify(local));
+    } finally { ed.compareShow = null; ed.compareLocal = null; delete la.vset; delete lb.vset; la.kind = "paint"; lb.kind = "paint"; }
+} finally { ed.compareHide = null; await run("close_document", { doc: d.id, force: true }); }
+return out;
+"""),
     ("dodge_burn_and_sponge_through_the_real_handlers", """
 // PLAN_0_1_31 §4 step 9: the tone brush (Shift+O) through the real pointer handlers. One stroke lays its curve down once
 // (no build-up over itself, GIMP's default) and a second stroke goes further; Alt burns; Protect tones keeps the hue;
