@@ -139,7 +139,7 @@ written down anywhere.
   --enable-manager`; three packs fail at import as before: `dlss`, `inpaint`, `comfyui-tosvg`); the live node folder
   is at `f7f278f` (the 0.1.57 editor); the node on the Comfy Registry is 0.4.1, Active; the Store's live version is
   0.1.57.
-- **Counts:** 135 MCP tools on `main` (124 in 0.1.60). `mcp-publisher` 1.8.1 lay in session `2d41a0a1`'s scratchpad `mcppub/` (a scratchpad can
+- **Counts:** 135 MCP tools on `main` (124 in 0.1.60), 137 on the branch `variants` (V5: `set_variant`, `edit_variants`). `mcp-publisher` 1.8.1 lay in session `2d41a0a1`'s scratchpad `mcppub/` (a scratchpad can
   be gone: download it again then).
 
 - **0.1.61 is out** (2026-12-04, tag v0.1.61 on `36502baa`, published 07:03:54Z; the user: "ok, mach den release"):
@@ -409,7 +409,11 @@ planning it. A new item gets its number and a few lines here; its research goes 
   panel's marks and thumbnail click, PSD / ORA skip the hidden variants; gate `variants` runs `tools/variants_row_test.py`
   too; §13); **V4 done** (Compare in two modes: A / B of two results or two variants of one set, the other areas' results
   kept, B following Alt+, / Alt+.; without / with a layer from the view bar's button beside the peek and the layer menu;
-  no hold key, Q16 decided unattended; gate `variants` runs `tools/variants_compare_test.py` too; §13); next V5 (MCP).
+  no hold key, Q16 decided unattended; gate `variants` runs `tools/variants_compare_test.py` too; §13); **V5 done** (MCP:
+  rows in `list_layers` / `status` / the plugin API, `findLayer` refuses a hidden variant's id but in `set_variant`,
+  `edit_variants`, `compare`; `compare`'s two modes, `each_area`'s `variant`; the assistant's rows; 137 tools; gate
+  `variants` runs `tools/variants_mcp_test.py` too; and the fix of the `commands` gate's `refs_over_cap`, `a166bf6c`: a
+  reservation whose recorded layer is gone starts again silently; §13); next V6 (docs, the 15k look, the review).
   The release follows once the branch is merged into `main`.
 - 64: a harmonization model against colour match: PCT-Net tested, not clearly better
   (`docs/research/harmonize_2026-11-16/`). **On hold**, stays on this list.

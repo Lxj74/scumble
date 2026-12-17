@@ -116,6 +116,9 @@ card that says why:
   assistant's own** (`set_layer`'s name, visibility, opacity, blend, role, colour match, alpha lock and clip), cutting pixels out of one (`copy_to_layer` with `cut`), pasting into another tab (which
   *Undo this turn* does not reach), unlocking a layer you locked, moving or retexting a locked one, `undo` /
   `redo`, reading a file, an export with a path, and the global settings.
+- **Variants it did not make** - `edit_variants` remove or keep when a variant that would go is not the assistant's
+  own, join when a layer joined is not, and `remove_layer` on a layer with variants unless it made every one of them.
+  Showing another variant (`set_variant`) and splitting variants into layers run unasked: they lose nothing.
 - **`cancel_run`** - always: the runs it would cancel are almost always yours (the assistant's own runs are refused
   on a busy document), and nothing they would bring lands. With the turn's document (the assistant always passes it)
   the card names that document; without one it would cancel every run in every tab. A provider may still charge a

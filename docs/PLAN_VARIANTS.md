@@ -795,4 +795,52 @@ of `withCompareSide` removed): `without_with_an_image_layer_with_match` went red
 `commands` red at `refs_over_cap` ("Result 9 is a new layer: the layer it was to be a variant of is gone", a note the
 step does not expect), the same on `c545cadd` before V4: a V2 / C landing left for the main loop (V5 or V6); `lint`
 0 errors, `types` ok.
-**Next:** V5 (MCP).
+**The fix of `refs_over_cap`, 2026-12-17 (`a166bf6c`).** The landing logic, not the step: a local run of an earlier
+`commands` step whose prompt never ended (the gate's stubbed queue; in use a prompt ComfyUI lost, a restart) kept the
+box's reservation open (`out` 1), so a later API run on the same box took the same reservation, its landing was recorded
+as the reservation's layer, the step removed that layer, and the next run on the box was "expected" to join it and said
+"the layer it was to be a variant of is gone" for a layer nobody had asked about. **Decided unattended:** a recorded layer
+that is gone is no target: `landAsVariant` lands the run as the box's first again, silently, and records it in the gone
+layer's place (`VariantReservations.record(id, layer, replace)`); a set or a plain layer the click named (`v.set`,
+`v.of`) that went during the run keeps its word. A reservation that outlives its runs is otherwise harmless (its key is
+the box, its target the recorded layer, which the rule at the click would find anyway); it is not expired. Step
+`first_landing_deleted_the_rest_start_again` (`tools/variants_test.py`: three queued local runs, the first's layer
+deleted before the second lands: the second a plain layer with no word, the third joins it, no reservation left), red
+with the old lookup.
+**V5, 2026-12-17 (branch `variants`), MCP.** **Rows:** `commands_util.js` `rowsOf(ed)` (the editor's `rowLayers`) for
+`list_layers`, `status` (`layers`, `results` counts result rows), `list_documents`' `layers` count, `merge_down`'s and
+`move_layer`'s answers, `remove_layer`'s count, and the plugin API's `layers()` (`renderer/plugins.js`). `layerSummary`
+adds `variants` (`variantInfo`: `{ set, shown, count, items: [{ id, index, shown, seed, mode, prompt }] }`) to a member
+and `variant_hidden: true` to a hidden one. **`findLayer`** takes `{ hidden }`: names and parts of names over rows only;
+a hidden member's id is refused with "layer L... is variant 1 of 3 of R3 and not shown: set_variant shows it" unless
+`hidden` (set_variant, edit_variants, compare, the plugin API's `layer()` / `rawLayer()`). **`set_variant`** `{ layer,
+index | step }` (`showVariant`; a hidden id alone shows it; neither on a shown one is refused; the merged undo step is
+V1's) answers the shown member's summary, `variant` and `status`. **`edit_variants`** `{ layer, action, index, layers }`
+(destructive): remove (`discardVariant` with the shown member, `index`'s or the hidden id's), keep and split (the shown
+one only: an `index` or a hidden id is refused with "works on the shown variant: set_variant shows another first", so
+each stays one undo step), join (`layer` and `layers`, two or more result rows, `joinAsVariants`); a locked row and a
+layer that is not a result are refused by name; answers the row afterwards (`layer`, `variant`), the row count and the
+status. **`remove_layer`** says in its description that a set goes with its variants and answers `variants_removed`.
+**`generate`:** V2 / C's answer stood (`landed_as`, `variant`, `variants`, `count`); `each_area`'s `layers` entries now
+carry `landed_as` and `variant` (`variantOf`). **`compare`** `{ enabled, a, b, layer, split }`: `a` / `b` result layers
+or variants (a hidden id allowed; with a results Compare on, one side alone replaces that side; both missing refused, the
+same layer refused, a layer that is not a result refused), `layer` the without / with (`compareLayer`, a hidden id takes
+its row), `split` 0.05-0.95 (kept in `_compareSplit` when none is on), `enabled` false ends either, true starts the
+History button's Compare, left out toggles; answers `{ compare, mode, a, b, layer, split, labels, status }`.
+**The assistant:** `index.js` `findLayer` keeps a hidden variant's id that a row's `variants.items` lists (the command
+decides); `policy.js` `layerOf` maps such an id to its row; `set_variant` AUTO; `edit_variants` split AUTO, remove /
+keep AUTO only when the chat made every variant that goes, join only when it made every layer joined, else ASK;
+`remove_layer` of a set AUTO only when the chat made every variant ("removes a layer you made, with all its variants").
+`compare` stays a read (AUTO). `docs/ASSISTANT.md` says so. **Counts:** 137 tools (117 core, 20 from the plugins):
+`docs/COMMANDS.md` regenerated (`commands_doc`, which also took the earlier unrecorded changes of `generate`, the
+provider and LoRA family lists), README, `docs/MCP.md`; the `.mcpb` manifest takes its tools from `COMMANDS.md`.
+**Decided unattended:** keep / split take no index (one undo step each, as §7 says); `list_documents` counts rows;
+set_variant runs unasked (it loses nothing), as does split. **Tests:** `tools/variants_mcp_test.py` (the gate `variants`
+runs it fifth): `rows_in_list_layers_status_and_plugins`, `hidden_variant_refused_by_name_and_id`,
+`set_variant_index_step_and_id`, `edit_variants_remove_keep_split_join`, `remove_layer_takes_the_set`,
+`compare_both_modes`; `each_area_twice` checks the answer's `landed_as` / `variant`; `tools/assistant_test.js`
+`variants_policy_rows` (17 rows) and `a_hidden_variant_id_resolves_to_itself`. **Gates** (`v5t`, tiles, `--offline`): `mcp commands assistant mcpb variants lint
+types` green (`commands` green again since the fix: `v5fix`); `lint` 0 errors (its 26 warnings are older). Not run: the
+canvas backend (no pixel path changed), the exe.
+**Next:** V6 (docs, the 15k look, the review).
+

@@ -1284,6 +1284,9 @@ function findLayer(layers, ref) {
     }
     const byId = layers.find((l) => l.id === want);
     if (byId) return { id: byId.id };
+    // a hidden variant of a row (item 60): list_layers lists it in its row's variants, by id only; the command decides
+    // whether it takes one (set_variant, edit_variants, compare) or refuses it with its own words
+    if (layers.some((l) => l.variants && Array.isArray(l.variants.items) && l.variants.items.some((i) => i.id === want))) return { id: want };
     const byName = layers.filter((l) => String(l.name) === want);
     if (byName.length === 1) return { id: byName[0].id };
     if (byName.length > 1) return { error: `several layers are called "${want}"` };

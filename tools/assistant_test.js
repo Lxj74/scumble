@@ -1590,6 +1590,55 @@ async function main() {
         check("every_row_of_the_table", !wrong.length, wrong.join("; ") || `${rows.length} rows`);
 
         {
+            // item 60 V5: a switch runs; split runs; remove / keep / join run only on variants the chat made; a set's
+            // row goes unasked only when the chat made every variant; a hidden variant's id stands for its row
+            const set = (owned) => ({
+                ...facts({ owned: new Set(owned) }),
+                layers: [
+                    { id: "Lbase", name: "Base", active: false },
+                    { id: "Lv3", name: "Result 1", active: true, variants: { set: "V1", shown: 3, count: 3, items: [{ id: "Lv1", index: 1, shown: false }, { id: "Lv2", index: 2, shown: false }, { id: "Lv3", index: 3, shown: true }] } },
+                    { id: "Lmine2", name: "Result 2", active: false },
+                ],
+            });
+            const vrows = [
+                ["set_variant", { layer: "Lv3", index: 1 }, [], "auto"],
+                ["set_variant", { layer: "Lv1" }, [], "auto"],
+                ["edit_variants", { layer: "Lv3", action: "split" }, [], "auto"],
+                ["edit_variants", { layer: "Lv3", action: "remove" }, ["Lv3"], "auto"],
+                ["edit_variants", { layer: "Lv3", action: "remove" }, ["Lv1"], "ask"],
+                ["edit_variants", { layer: "Lv3", action: "remove", index: 1 }, ["Lv1"], "auto"],
+                ["edit_variants", { layer: "Lv3", action: "remove", index: 2 }, ["Lv1"], "ask"],
+                ["edit_variants", { layer: "Lv2", action: "remove" }, ["Lv2"], "auto"],
+                ["edit_variants", { layer: "Lv2", action: "remove" }, ["Lv3"], "ask"],
+                ["edit_variants", { layer: "Lv3", action: "keep" }, ["Lv1", "Lv2"], "auto"],
+                ["edit_variants", { layer: "Lv3", action: "keep" }, ["Lv1", "Lv3"], "ask"],
+                ["edit_variants", { action: "join", layers: ["Lv3", "Lmine2"] }, ["Lv3", "Lmine2"], "auto"],
+                ["edit_variants", { action: "join", layers: ["Lv3", "Lmine2"] }, ["Lmine2"], "ask"],
+                ["edit_variants", { action: "join", layers: ["Result 2", "Lbase"] }, ["Lmine2"], "ask"],
+                ["remove_layer", { layer: "Lv3" }, ["Lv1", "Lv2", "Lv3"], "auto"],
+                ["remove_layer", { layer: "Lv3" }, ["Lv3"], "ask"],
+                ["remove_layer", { layer: "Lmine2" }, ["Lmine2"], "auto"],
+            ];
+            const bad = [];
+            for (const [name, args, owned, want] of vrows) {
+                const f = set(owned);
+                f.tools.add(name);
+                const got = policy.decide({ name, args }, f);
+                if (got.action !== want) bad.push(`${name}(${JSON.stringify(args)}) owned ${owned.join(",") || "none"}: ${got.action}, wanted ${want}`);
+            }
+            const card = policy.decide({ name: "remove_layer", args: { layer: "Lv3" } }, (() => { const f = set(["Lv3"]); f.tools.add("remove_layer"); return f; })());
+            if (!/with all its variants/.test(card.reason)) bad.push("remove_layer's reason for a set: " + card.reason);
+            check("variants_policy_rows", !bad.length, bad.join("; ") || `${vrows.length} rows`);
+            // the canonical arguments: a hidden variant's id is kept (the command decides), a name never reaches a hidden one
+            const { _resolveLayer } = require(path.join(ROOT, "electron", "main", "assistant", "index.js"));
+            const ls = set([]).layers;
+            const r1 = _resolveLayer({ layer: "Lv1" }, ls, "set_variant", { layer: {} });
+            const r2 = _resolveLayer({ layer: "Result 1" }, ls, "set_variant", { layer: {} });
+            const r3 = _resolveLayer({ layer: "Lnone" }, ls, "set_variant", { layer: {} });
+            check("a_hidden_variant_id_resolves_to_itself", r1.args && r1.args.layer === "Lv1" && r2.args && r2.args.layer === "Lv3" && !!r3.error, JSON.stringify([r1, r2, r3]));
+        }
+
+        {
             // (review 2026-11-16, nice) the layers a call made are the chat's: a contact shadow, a dodge and burn layer,
             // a surface layer, a wrap's Deep paint, a frequency separation's two, an extend's generated border
             const { _idsNamedBy } = require(path.join(ROOT, "electron", "main", "assistant", "index.js"));

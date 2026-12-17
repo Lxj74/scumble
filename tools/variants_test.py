@@ -290,7 +290,10 @@ for (const [a, b] of pairs) {
     if (!a || !b || !a.vset || a.vset !== b.vset || members(a.vset).length !== 2 || !b.vshown) throw new Error("an area's pair: " + JSON.stringify([a, b].map((l) => l && { vset: l.vset, vno: l.vno, vshown: l.vshown, box: [l.x, l.y, l.w, l.h] })));
 }
 if (new Set(pairs.map(([a]) => a.vset)).size !== 3) throw new Error("the areas share a set");
-return { sets: pairs.map(([a]) => a.vset) };
+// V5: the answer's layers say where each area's run landed (the first plain, the second a variant 2 of 2)
+if (g1.layers.some((l) => l.landed_as !== "layer" || l.variant !== null && l.variant.index !== 1)) throw new Error("each_area's first answer: " + JSON.stringify(g1.layers.map((l) => [l.landed_as, l.variant])));
+if (g2.layers.length !== 3 || g2.layers.some((l, k) => l.landed_as !== "variant" || !l.variant || l.variant.set !== pairs[k][0].vset || l.variant.index !== 2 || l.variant.count !== 2 || !l.variants || l.variants.count !== 2)) throw new Error("each_area's second answer: " + JSON.stringify(g2.layers.map((l) => [l.landed_as, l.variant])));
+return { sets: pairs.map(([a]) => a.vset), second: g2.layers.map((l) => l.landed_as) };
 """),
     # session C, the count: an API count of 3 is one set of three with three seeds sent (the seed field's, + 1, + 2 with
     # random off; three random ones with it on), the status line counting the runs; as "layer" a count of 2 is two layers

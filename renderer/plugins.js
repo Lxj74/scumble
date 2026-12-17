@@ -62,8 +62,9 @@ export class Document {
     status(text, kind) { this.editor.setStatus(String(text), statusKindArg(kind)); }
     run(name, args = {}) { return commands.run(name, { ...args, doc: this.id }); }
 
-    layers() { return this.editor.layers.map((l) => layerSummary(this.editor, l)); }
-    layer(key) { return layerSummary(this.editor, findLayer(this.editor, key)); }
+    /** The layer panel's rows: a result layer with variants once, as its shown variant (its `variants` lists them all). */
+    layers() { return (this.editor.rowLayers ? this.editor.rowLayers() : this.editor.layers).map((l) => layerSummary(this.editor, l)); }
+    layer(key) { return layerSummary(this.editor, findLayer(this.editor, key, { hidden: true })); }
     activeLayer() { const l = this.editor.activeLayer(); return l ? layerSummary(this.editor, l) : null; }
     /**
      * The raw layer object (px, maskPx, params ...); unstable, prefer the summaries. Its pixels
@@ -71,7 +72,7 @@ export class Document {
      * are deprecated aliases that warn once (a development build is strict and throws). After
      * writing through px / maskPx call refresh(key).
      */
-    rawLayer(key) { return findLayer(this.editor, key); }
+    rawLayer(key) { return findLayer(this.editor, key, { hidden: true }); }
 
     /**
      * The flattened picture (every visible layer, without helpers) as a canvas at image size.

@@ -126,9 +126,13 @@ const POLICY = {
 
     set_layer: (call, facts) => setLayer(call, facts),
 
-    remove_layer: (call, facts) => (owns(call, facts)
+    remove_layer: (call, facts) => (owns(call, facts) && variantIds(layerOf(call, facts)).every((id) => facts.owned.has(id))
         ? AUTO()
-        : ASK("removes a layer you made", card(call, facts, []))),
+        : ASK(variantIds(layerOf(call, facts)).length ? "removes a layer you made, with all its variants" : "removes a layer you made", card(call, facts, []))),
+
+    // item 60 V5: a switch of the variant shown is one undo step and loses nothing
+    set_variant: AUTO,
+    edit_variants: (call, facts) => editVariants(call, facts),
 
     // every operation is one undo step of the editor's own; on a layer the user made it changes what of it shows
     set_mask: (call, facts) => (owns(call, facts)
@@ -262,7 +266,42 @@ function layerOf(call, facts) {
     const id = call.args && (call.args.layer || call.args.id);
     const list = (facts && facts.layers) || [];
     if (!id) return list.find((l) => l.active) || null;
-    return list.find((l) => l.id === id) || null;
+    // a hidden variant's id (item 60) stands for its row
+    return list.find((l) => l.id === id) || list.find((l) => variantIds(l).includes(id)) || null;
+}
+
+/** The ids of a row's variants (list_layers' `variants.items`), [] for a plain layer. */
+function variantIds(l) {
+    return l && l.variants && Array.isArray(l.variants.items) ? l.variants.items.map((i) => i.id) : [];
+}
+
+/**
+ * edit_variants (item 60 V5): split and join change no pixels a layer holds (join hides all but the topmost of the
+ * layers, so it asks unless the chat made them all); remove and keep discard variants (Ctrl+Z takes them back), asked
+ * unless the chat made every variant that goes.
+ */
+function editVariants(call, facts) {
+    const args = call.args || {};
+    const owned = (facts && facts.owned) || new Set();
+    const action = String(args.action || "");
+    if (action === "split") return AUTO();
+    if (action === "join") {
+        const list = (facts && facts.layers) || [];
+        const keys = [...(args.layer ? [args.layer] : []), ...(Array.isArray(args.layers) ? args.layers : [])].map(String);
+        const ids = keys.map((k) => (list.find((l) => l.id === k) || list.find((l) => String(l.name) === k) || {}).id || null);
+        if (ids.length && ids.every((id) => id && owned.has(id))) return AUTO();
+        return ASK("joins layers you made into one layer with variants: only the topmost stays shown (Ctrl+Z takes it back)", { layers: keys });
+    }
+    const row = layerOf(call, facts);
+    if (!row) return ASK(`${action === "keep" ? "discards variants" : "discards a variant"} (Ctrl+Z takes it back)`);
+    const items = (row.variants && row.variants.items) || [];
+    let gone;
+    if (action === "keep") gone = items.filter((i) => !i.shown).map((i) => i.id);
+    else if (args.index !== undefined && args.index !== null && args.index !== "") gone = items.filter((i) => i.index === Number(args.index)).map((i) => i.id);
+    else gone = [args.layer && args.layer !== row.id && variantIds(row).includes(args.layer) ? args.layer : row.id];
+    if (gone.length && gone.every((id) => owned.has(id))) return AUTO();
+    return ASK(action === "keep" ? "keeps one variant and discards the others, which you made (Ctrl+Z takes it back)" : "discards a variant you made (Ctrl+Z takes it back)",
+        { layer: { id: row.id, name: row.name }, changes: [{ field: "action", to: action }, ...(args.index != null ? [{ field: "index", to: args.index }] : [])] });
 }
 
 function layerBelow(target, facts) {

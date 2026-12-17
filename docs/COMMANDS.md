@@ -92,7 +92,7 @@ The recipes (ComfyUI workflows and API providers) and which one is selected. rea
 
 ### `select_recipe` *(app)* *(destructive)*
 
-Select the recipe every tab generates with; model recipes take the provider to run on (toapis, gemini, openai, bfl, fal, replicate, wavespeed, comfycloud, openrouter, ark, minimax, oxen, magnific; list_recipes has each recipe's own), else the remembered or default one.
+Select the recipe every tab generates with; model recipes take the provider to run on (toapis, gemini, openai, bfl, fal, replicate, wavespeed, comfycloud, openrouter, ark, minimax, oxen, magnific, ideogram; list_recipes has each recipe's own), else the remembered or default one.
 
 | param | type | description |
 |---|---|---|
@@ -101,12 +101,12 @@ Select the recipe every tab generates with; model recipes take the provider to r
 
 ### `list_loras` *(app)* *(read-only)*
 
-The LoRA files of your ComfyUI (models/loras and its extra paths), as set_generation loras names them, grouped by subfolder: folders [{ folder ("" for models/loras itself), count, names [{ name, hint, mismatch }] }], read from the server again on each call. hint: the base model the file looks made for where Scumble has read it (the LoRAs section reads a row's file; null otherwise), mismatch: its tensor names fit another model than the selected recipe's. filter: only the names holding every word of it (any case, / and \ alike); family: only the files of that base model, by their folder's name or a hint read before (one of sd15, sdxl, flux1, flux2, flux2_dev, flux2_klein, flux2_klein_4b, flux2_klein_9b, flux3, qwen_image, qwen_image_2_1, moss_image, z_image, ideogram4, p_h3_image, minimax_h3_image, or "recipe" for the selected recipe's own); max: the most names listed (total says how many match). connected: false while no ComfyUI answers (the list is then the last one read, often empty). recipe_family: the base model the selected recipe's LoRAs should fit, when known. While a Comfy Cloud recipe is selected (source "comfycloud"; else "comfyui"): Comfy Cloud's lists for the stored key instead, your own imports (own: true) and its catalog, no hint; connected: whether they were read; error: why not.
+The LoRA files of your ComfyUI (models/loras and its extra paths), as set_generation loras names them, grouped by subfolder: folders [{ folder ("" for models/loras itself), count, names [{ name, hint, mismatch }] }], read from the server again on each call. hint: the base model the file looks made for where Scumble has read it (the LoRAs section reads a row's file; null otherwise), mismatch: its tensor names fit another model than the selected recipe's. filter: only the names holding every word of it (any case, / and \ alike); family: only the files of that base model, by their folder's name or a hint read before (one of sd15, sdxl, flux1, flux2, flux2_dev, flux2_klein, flux2_klein_4b, flux2_klein_9b, flux3, qwen_image, qwen_image_2_1, moss_image, ming_image, z_image, ideogram4, p_h3_image, minimax_h3_image, or "recipe" for the selected recipe's own); max: the most names listed (total says how many match). connected: false while no ComfyUI answers (the list is then the last one read, often empty). recipe_family: the base model the selected recipe's LoRAs should fit, when known. While a Comfy Cloud recipe is selected (source "comfycloud"; else "comfyui"): Comfy Cloud's lists for the stored key instead, your own imports (own: true) and its catalog, no hint; connected: whether they were read; error: why not.
 
 | param | type | description |
 |---|---|---|
 | `filter` | string | only the names holding every word of this (any case; / and \ alike) |
-| `family` | string | only the files of this base model (sd15, sdxl, flux1, flux2, flux2_dev, flux2_klein, flux2_klein_4b, flux2_klein_9b, flux3, qwen_image, qwen_image_2_1, moss_image, z_image, ideogram4, p_h3_image, minimax_h3_image, or "recipe" for the selected recipe's) |
+| `family` | string | only the files of this base model (sd15, sdxl, flux1, flux2, flux2_dev, flux2_klein, flux2_klein_4b, flux2_klein_9b, flux3, qwen_image, qwen_image_2_1, moss_image, ming_image, z_image, ideogram4, p_h3_image, minimax_h3_image, or "recipe" for the selected recipe's) |
 | `max` | integer | the most names listed (default `200`) |
 
 ### `set_node_params` *(app)* *(destructive)*
@@ -555,13 +555,15 @@ Let the language model the editor is set to rewrite the prompt with the image in
 
 ### `generate` *(image)*
 
-Generate with the selected recipe: the selected area (with context) goes to the model, the answer comes back as a result layer. Waits for it. prompt_sent is the prompt as the model got it (each @img token written as that model's name for its picture; on a local ComfyUI recipe as the graph numbers the picture in the node's batch, e.g. <image3>); notes says what the route or the recipe left out (and when a selection of several separate areas goes as one crop scaled to under half its size, that each area on its own would be sharper); seed is the seed the model got, null when the route sends none (FLUX 3 Image); loras_sent the LoRAs the run loaded, [{ name, strength }] in their order (the selected recipe's switched-on rows on your ComfyUI or Comfy Cloud, set_generation loras; [] for an API run). each_area: generate each separate area of the selection on its own (status areas: 2 to 8 areas; the parts whose crops would overlap are one area, specks below max(256 px, a 20,000th of the picture) outside every area are left out): the same prompt and the selected recipe, each area its own crop and run, one after another (on your ComfyUI too: the next area is queued once the one before landed), each result its own layer; an API run is charged once per area. The document's selection is not changed by it; while it runs, a turn, a crop or resize, generate_new and a plain generate on that document are refused, and on your ComfyUI it refuses to start while a render of the document is still there. timeout bounds the whole run: no area starts that the time left would not hold. It answers areas, generated (the results that landed), layers, sent (the areas that went out, charged on an API model), not_sent, still_running (an area left running on your ComfyUI when it stopped, null), cancelled, stopped (cancel, recipe: the recipe changed, time, failed, or null), failed (the error that stopped it, null), said (a cancel's words for an area that had gone out: whether it is charged), left_out, notes (the areas' run notes, once each), status and seconds; cancel_run stops the run going and the areas not yet sent.
+Generate with the selected recipe: the selected area (with context) goes to the model, the answer comes back as a result layer. Waits for it. prompt_sent is the prompt as the model got it (each @img token written as that model's name for its picture; on a local ComfyUI recipe as the graph numbers the picture in the node's batch, e.g. <image3>); notes says what the route or the recipe left out (and when a selection of several separate areas goes as one crop scaled to under half its size, that each area on its own would be sharper); seed is the seed the model got, null when the route sends none (FLUX 3 Image); loras_sent the LoRAs the run loaded, [{ name, strength }] in their order (the selected recipe's switched-on rows on your ComfyUI or Comfy Cloud, set_generation loras; [] for an API run). count: how many runs on the same area (1-8, default 1; the window's Count field is the user's and is not read here): each run gets its own seed (the document's seed for the first, then a random one each while seed_random is on, else seed + 1, + 2 ...), all land as variants of one layer (with as layer, n layers); an API recipe's runs go one after another, each landed before the next is sent and each charged; a recipe on your ComfyUI queues all of them at once and the command waits for them all; with each_area, that many per area; ignored (one run) for an upscaler or the Realism Pass recipe; variants lists the landed results [{ id, index (its place in the set, null for a layer of its own), seed }] (one entry for a count of 1), count { asked, sent, landed, stopped (cancel, recipe, area: the selection changed, failed, or null) }; cancel_run stops the run in flight and the runs not yet sent. as: where the result lands. With auto (the document's setting Same area again, a variant by default) a run on the same crop box as a result layer lands as a variant of that layer: the shown one, made from the picture under the layer (its variants are left out of the crop and of the colour match); landed_as says variant or layer and variant is { set, index, count } (null for a layer; notes says why when it fell back to a new layer: the layer was locked or removed during the run). layer: a new layer. variant: a variant of the active result layer whatever its box. each_area: generate each separate area of the selection on its own (status areas: 2 to 8 areas; the parts whose crops would overlap are one area, specks below max(256 px, a 20,000th of the picture) outside every area are left out): the same prompt and the selected recipe, each area its own crop and run, one after another (on your ComfyUI too: the next area is queued once the one before landed), each result its own layer; an API run is charged once per area. The document's selection is not changed by it; while it runs, a turn, a crop or resize, generate_new and a plain generate on that document are refused, and on your ComfyUI it refuses to start while a render of the document is still there. timeout bounds the whole run: no area starts that the time left would not hold. It answers areas, generated (the results that landed), layers, sent (the areas that went out, charged on an API model), not_sent, still_running (an area left running on your ComfyUI when it stopped, null), cancelled, stopped (cancel, recipe: the recipe changed, time, failed, or null), failed (the error that stopped it, null), said (a cancel's words for an area that had gone out: whether it is charged), left_out, notes (the areas' run notes, once each), status and seconds; cancel_run stops the run going and the areas not yet sent.
 
 | param | type | description |
 |---|---|---|
 | `doc` | integer | document id (default the active tab) |
 | `timeout` | integer | seconds to wait for the result (default 600) (default `600`) |
+| `count` | integer | how many runs on the same area, each with its own seed, landing as variants of one layer (1-8) (default `1`) |
 | `each_area` | boolean | generate each separate area of the selection on its own (2 to 8 areas) (default `false`) |
+| `as` | string | where the result lands: auto (the document's Same area again: a variant of the result layer whose box the run has, else a new layer), layer (a new layer), variant (a variant of the active result layer; refused without one) (default `"auto"`; one of `auto`, `layer`, `variant`) |
 
 ### `generate_new` *(destructive)*
 
@@ -679,7 +681,7 @@ Cancel the runs in flight, as the title row's Cancel does: API runs (generate, g
 
 ### `list_layers` *(read-only)*
 
-All layers bottom to top with their properties; `selected` lists the layers selected with the active one; `groups` the folders (a layer's `group` is the innermost it is in, `parent` a group's).
+All layers bottom to top with their properties, one entry per row of the layer panel; `selected` lists the layers selected with the active one; `groups` the folders (a layer's `group` is the innermost it is in, `parent` a group's). A result layer with variants (several runs on the same area, generate as auto or count) is one row, the variant shown: its `variants` is { set, shown (the index shown), count, items: [{ id, index, shown, seed, mode, prompt }] }; the hidden variants are not listed as layers and are addressed by their ids only in set_variant, edit_variants and compare.
 
 | param | type | description |
 |---|---|---|
@@ -730,7 +732,7 @@ Add an empty transparent paint layer at canvas size.
 
 ### `remove_layer` *(destructive)*
 
-Delete a layer. Refused on a locked layer.
+Delete a layer. Refused on a locked layer. A result layer with variants goes with all its variants (variants_removed counts the hidden ones that went with it); edit_variants remove takes one variant.
 
 | param | type | description |
 |---|---|---|
@@ -1082,12 +1084,16 @@ Delete a named snapshot. The picture does not change.
 
 ### `compare`
 
-Toggle the before / after split view.
+The split view with a divider: two results (A left, B right), or the picture without a layer (left) and with it (right). a and b: two result layers or two variants of one (ids from list_layers' variants items; a hidden variant is drawn on its side); with a Compare of two results on, one of them replaces that side. layer: the picture without / with that layer (a layer with variants: its shown variant; not a reference or control layer). With none of them, enabled true starts a Compare of two results (the variant before the shown one and the shown one when the active layer has variants, else the two newest result layers), enabled false ends either kind, and left out toggles. split: the divider's place, 0.05 to 0.95 of the width (kept for the next Compare). Answers compare (whether one is drawn), mode (results or layer), a, b, layer, split, labels [left, right] and status; take a screenshot to see it.
 
 | param | type | description |
 |---|---|---|
 | `doc` | integer | document id (default the active tab) |
 | `enabled` | boolean | on or off; toggles when omitted |
+| `a` | string | the left side: a result layer or a variant's id |
+| `b` | string | the right side: a result layer or a variant's id |
+| `layer` | string | compare the picture without this layer (left) and with it (right) |
+| `split` | number | the divider's place, 0.05 to 0.95 of the width |
 
 ### `extend_canvas` *(image)* *(destructive)*
 
@@ -1204,6 +1210,29 @@ A JPEG, base64 in `data`. what = image: the flattened picture; editor: with hidd
 | `show_layers` | boolean | outline and label the layers (default `false`) |
 
 ## Other
+
+### `set_variant`
+
+Show another variant of a result layer with variants (list_layers' variants): index (1-based, its place in the set) or step (+1 the next, -1 the previous, wrapping), or pass a hidden variant's id as layer alone to show that one. The shown variant is the one in the picture, in exports and in the layer panel's row; switches in a row on one layer are one undo step. Answers the shown variant's layer summary, variant { set, index, count } and status. Refused on a layer without variants and on a locked one.
+
+| param | type | description |
+|---|---|---|
+| `doc` | integer | document id (default the active tab) |
+| `layer` | string | the result layer (its row) or one of its variants' ids (default `"active"`) |
+| `index` | integer | the variant to show, 1-based |
+| `step` | integer | +1 next, -1 previous (wrapping) (one of `1`, `-1`) |
+
+### `edit_variants` *(destructive)*
+
+Change a result layer's variants, one undo step each. remove: discard the shown variant (or index, or the hidden variant whose id is layer); the next lower one is shown, and the last one left is a plain layer. keep: keep only the shown variant, the others discarded. split: every variant a layer of its own where it is (the hidden ones stay hidden). join: two or more result layers (layers, with layer too when given) become one layer with them as variants, the topmost shown. Refused on a locked layer. Answers the row's summary afterwards (layer; null when nothing is left of it), variant, layers (the rows) and status.
+
+| param | type | description |
+|---|---|---|
+| `doc` | integer | document id (default the active tab) |
+| `layer` | string | the result layer (its row) or one of its variants' ids |
+| `action` | string | what to do (one of `remove`, `keep`, `split`, `join`) |
+| `index` | integer | remove: the variant to discard, 1-based (the shown one when left out) |
+| `layers` | array | join: the result layers to join (two or more; ids, names or unique name fragments) |
 
 ### `crop_info` *(image)* *(read-only)*
 
