@@ -42,7 +42,7 @@ function clampInt(v, lo, hi, dflt) {
 
 export function docSummary(ed) {
     return {
-        id: ed.node.id, name: docName(ed), active: host.isActive(ed), width: ed.width || 0, height: ed.height || 0, layers: ed.layers.length, loaded: !!ed.base, busy: busy(ed),
+        id: ed.node.id, name: docName(ed), active: host.isActive(ed), width: ed.width || 0, height: ed.height || 0, layers: rowsOf(ed).length, loaded: !!ed.base, busy: busy(ed),
         // its .scumble file (null: not saved as a document) and whether the tab has changes that are not in it
         file: ed.docFile && ed.docFile.path ? ed.docFile.path : null, dirty: host.documentDirty(ed),
     };
@@ -77,6 +77,11 @@ export function layerSummary(ed, l) {
     }
     if (l.maskPx && l.maskOff) out.mask_off = true;   // the mask is kept but switched off
     if (l.match && l.match.strength > 0) out.match = { strength: l.match.strength, source: l.match.source };
+    // a set's row (item 60): its variants, the shown one among them; a hidden one (addressed by id) says it is not shown
+    if (l.vset && ed.variantInfo) {
+        out.variants = ed.variantInfo(l);
+        if (!l.vshown) out.variant_hidden = true;
+    }
     if (l.kind === "filter") {
         out.filter = l.filter;
         out.params = { ...(l.params || {}) };
@@ -144,22 +149,40 @@ export function groupSummary(ed, g) {
     return { id: g.id, name: g.name, visible: g.visible !== false, locked: !!g.locked, collapsed: !!g.collapsed, parent: g.parent || null, layers: ed.groupLayers(g.id).map((l) => l.id) };
 }
 
-export function findLayer(ed, key, { allowActive = true } = {}) {
+export function findLayer(ed, key, { allowActive = true, hidden = false } = {}) {
     if (key == null || key === "" || (key === "active" && allowActive)) {
         const a = ed.activeLayer();
         if (!a) throw new Error("no active layer: pass a layer id or name");
         return a;
     }
     const s = String(key);
+    // names and parts of names are looked up over the panel's rows only (a set's variants share their row's name); a
+    // hidden variant is addressed by its id alone, and only where `hidden` says the command takes one (item 60 V5)
+    const rows = rowsOf(ed);
     let l = ed.layers.find((x) => x.id === s);
-    if (!l) l = ed.layers.find((x) => (x.name || "").toLowerCase() === s.toLowerCase());
+    if (l && !hidden && ed.isHiddenVariant && ed.isHiddenVariant(l)) {
+        const row = ed.variantRow(l), n = ed.variantMembers(l).length;
+        throw new Error(`layer ${s} is variant ${l.vno} of ${n} of ${row ? row.name : "a set"} and not shown: set_variant shows it`);
+    }
+    if (!l) l = rows.find((x) => (x.name || "").toLowerCase() === s.toLowerCase());
     if (!l) {
-        const matches = ed.layers.filter((x) => (x.name || "").toLowerCase().includes(s.toLowerCase()));
+        const matches = rows.filter((x) => (x.name || "").toLowerCase().includes(s.toLowerCase()));
         if (matches.length === 1) l = matches[0];
         else if (matches.length > 1) throw new Error(`"${s}" matches ${matches.length} layers: ${matches.map((m) => m.name).join(", ")}`);
     }
-    if (!l) throw new Error(`no layer "${s}" (layers: ${ed.layers.map((x) => `${x.name} [${x.id}]`).join(", ") || "none"})`);
+    if (!l) throw new Error(`no layer "${s}" (layers: ${rows.map((x) => `${x.name} [${x.id}]`).join(", ") || "none"})`);
     return l;
+}
+
+/** The panel's rows bottom to top: every layer but a set's hidden variants (item 60). */
+export function rowsOf(ed) {
+    return ed.rowLayers ? ed.rowLayers() : ed.layers;
+}
+
+/** A layer's place in its set as the answers give it: `{ set, index, count }`, null for a plain layer. */
+export function variantOf(ed, l) {
+    if (!l || !l.vset || !ed.variantMembers) return null;
+    return { set: l.vset, index: l.vno || null, count: ed.variantMembers(l).length };
 }
 
 /**
@@ -325,10 +348,11 @@ async function generateEachArea(ed, a) {
     const started = Date.now(), limit = clampInt(a.timeout, 5, 3600, 600) * 1000;
     const n0 = ed.history.length;
     // 30 s of the limit stay for the last area's landing and the answer
-    const out = await host.generateEachArea(ed, { confirm: false, deadline: started + Math.max(5000, limit - 30000) });
+    const out = await host.generateEachArea(ed, { confirm: false, deadline: started + Math.max(5000, limit - 30000), count: clampInt(a.count, 1, 8, 1) });
     const landed = ed.history.slice(n0);
     if (!out.sent && out.failed) throw new Error(out.failed);
-    const layers = landed.map((h) => ed.layers.find((l) => l.id === h.layerId)).filter(Boolean).map((l) => layerSummary(ed, l));
+    // each area's layer as it is now; `variant` its place in its set (a second run on an area joins its first as a variant)
+    const layers = landed.map((h) => ed.layers.find((l) => l.id === h.layerId)).filter(Boolean).map((l) => ({ ...layerSummary(ed, l), landed_as: l.vset && l.vno > 1 ? "variant" : "layer", variant: variantOf(ed, l) }));
     return {
         areas: out.areas, generated: landed.length, layers, sent: out.sent, not_sent: out.notSent,
         // an area still running on the user's ComfyUI (the stop or the time came while it ran): it lands when it is done
@@ -356,14 +380,15 @@ async function fileFrom(a, fallbackName) {
 }
 
 export function status(ed) {
-    const results = ed.layers.filter((l) => l.kind === "result");
+    const rows = rowsOf(ed);
+    const results = rows.filter((l) => l.kind === "result");
     const r = host.recipe;
     return {
         doc: ed.node.id, name: docName(ed), loaded: !!ed.base, width: ed.width || 0, height: ed.height || 0,
         base: ed.base ? ed.base.ref : null, prompt: ed.promptText || "", negative: ed.negativeText || "",
         generation: { mode: ed.genSettings.mode, seed: ed.genSettings.seed, seed_random: !!ed.genSettings.seedRandom, denoise: ed.genSettings.denoise, boxes: !!ed.genSettings.boxes, ...targetView(ed) },
         crop: cropView(ed), api_size: host.apiSize || null, selection: bounds(ed), active_layer: ed.activeLayerId,
-        layers: ed.layers.map((l) => layerSummary(ed, l)), results: results.length, history: ed.history.length,
+        layers: rows.map((l) => layerSummary(ed, l)), results: results.length, history: ed.history.length,
         // every reference layer top first: its label (what @img<n> names; null while hidden) and, from the `status`
         // command, the name the chosen route sends its picture as
         references: ed.refDescriptors().map((d) => ({ id: d.id, name: d.name, label: d.label ? "img" + d.label : null, visible: d.visible })),

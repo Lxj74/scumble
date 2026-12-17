@@ -135,7 +135,7 @@ export class PointerPart {
             }
             return;
         }
-        if (ctrl && e.key === "Enter") { e.preventDefault(); this.generate(); return; }
+        if (ctrl && e.key === "Enter") { e.preventDefault(); this.generate(e.shiftKey ? { as: "layer" } : {}); return; }
         if (e.key === "Enter" && this.pending) { e.preventDefault(); this.applyPending(); return; }
         if (e.key === "Enter" && this.polyPoints) { e.preventDefault(); this.closePolygon(); this.draw(); return; }
         if (e.key === "Enter" && this.shapePoints) { e.preventDefault(); this.finishShape(); return; }
@@ -244,6 +244,9 @@ export class PointerPart {
         if (ctrl && k === "s") { e.preventDefault(); this.exportImage(); return; }
         // Alt+J: the clipping warning (J itself is the healing brush); by the key, as Ctrl+Alt+G above
         if (!ctrl && e.altKey && !altGr && !e.shiftKey && e.code === "KeyJ") { e.preventDefault(); if (!e.repeat) this.toggleClipWarning(); return; }
+        // Alt+, / Alt+.: the variant before / after on the active row (item 60 §6.2; `,` and `.` are the brush size). By
+        // the key, as Alt+J: Option+, on a Mac types a character, and the plugins never see an Alt key
+        if (!ctrl && e.altKey && !altGr && !e.shiftKey && (e.code === "Comma" || e.code === "Period")) { e.preventDefault(); this.stepVariant(e.code === "Comma" ? -1 : 1); return; }
         if (ctrl || (e.altKey && !altGr)) return;
         if (e.shiftKey && k === "f") { this.fillSelection(); return; }
         if (e.shiftKey && k === "l") { this.setTool("polygon"); return; }
@@ -396,7 +399,7 @@ export class PointerPart {
             const [cx, cy] = this.toCanvasPx(e);
             const dpr = window.devicePixelRatio || 1;
             // only a compare with both sides has a divider to drag (drawOverlays draws it only then)
-            if (this.compare && this.compare.a && this.compare.b && Math.abs(cx - this.canvas.width * (this.compare.split ?? 0.5)) <= 6 * dpr) {
+            if (this.compareOn() && !this.peekBase && Math.abs(cx - this.canvas.width * (this.compare.split ?? 0.5)) <= 6 * dpr) {
                 this.pointer = { kind: "split" };
                 return;
             }
@@ -939,7 +942,7 @@ export class PointerPart {
             p.pos = Math.round(p.axis === "x" ? ix : iy);
         } else if (p.kind === "split") {
             const [cx] = this.toCanvasPx(e);
-            this.compare.split = Math.min(0.95, Math.max(0.05, cx / this.canvas.width));
+            if (this.compare) this.compare.split = Math.min(0.95, Math.max(0.05, cx / this.canvas.width));
         } else if (p.kind === "frame") {
             this.dragFrameHandle(p, ix, iy, e);
         } else if (p.kind === "framemove") {

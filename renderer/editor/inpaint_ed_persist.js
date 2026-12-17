@@ -52,6 +52,8 @@ export class PersistPart {
                 ...(l.alphaLock ? { alphaLock: true } : {}),
                 ...(l.clip ? { clip: true } : {}),
                 ...(l.group ? { group: l.group } : {}),
+                // a member of a variant set (item 60): an older reader shows the same picture, the hidden ones as hidden layers
+                ...(l.vset ? { vset: l.vset, vno: l.vno, ...(l.vshown ? { vshown: true } : {}) } : {}),
                 ...(l.kind === "filter" ? { filter: l.filter, params: l.params, lut: l.lut || null, plate: l.plate || null } : {}),
                 ...(l.kind === "text" && l.text ? { text: l.text } : {}),
                 ...(l.relightOf ? { relightOf: l.relightOf } : {}),
@@ -59,7 +61,8 @@ export class PersistPart {
             })),
             history: this.history.slice(-100).map((h) => ({ key: h.key, name: h.name, ref: h.ref, x: h.x, y: h.y, w: h.w, h: h.h, prompt: h.prompt, layerId: h.layerId, time: h.time, seed: h.seed, mode: h.mode, denoise: h.denoise,
                 ...(h.negative ? { negative: h.negative } : {}), ...(h.refs && typeof h.refs === "object" ? { refs: { ...h.refs } } : {}),
-                ...(orientIsUp(h.orient) ? {} : { orient: { ...h.orient } }), ...(validXf(h.xf) ? { xf: h.xf.slice() } : {}) })),
+                ...(orientIsUp(h.orient) ? {} : { orient: { ...h.orient } }), ...(validXf(h.xf) ? { xf: h.xf.slice() } : {}),
+                ...(Array.isArray(h.sel) && h.sel.length === 4 && h.sel.every(Number.isFinite) ? { sel: h.sel.slice() } : {}) })),
             selection: this.selectionDataUrl,
             // E5: where the selection's PNG goes when it holds a box of the mask and not all of it ([x, y, w, h])
             ...(this.selectionDataUrl && this.selectionBox ? { selectionBox: this.selectionBox } : {}),
@@ -275,6 +278,8 @@ export class PersistPart {
                             match: l.match && typeof l.match === "object" ? { strength: +l.match.strength || 0, source: l.match.source === "underneath" ? "underneath" : "surroundings" } : { strength: 0, source: "surroundings" },
                             relightOf: l.relightOf || null,
                             ...(l.kind === "text" && l.text ? { text: { ...TEXT_DEFAULTS, ...l.text } } : {}),
+                            // normalizeVariants repairs the set once the load ends (holdGroups)
+                            ...(typeof l.vset === "string" && l.vset ? { vset: l.vset, vno: Number(l.vno) || 0, ...(l.vshown ? { vshown: true } : {}) } : {}),
                         }, this.pixels));
                         if (l.kind === "paint") this.paintCounter += 1;
                         if (l.kind === "text") this.textCounter = (this.textCounter || 0) + 1;
@@ -407,15 +412,21 @@ export class PersistPart {
      * sends while the Boxes switch is on, measured by the caller, instead of the document's (Generate new measures them
      * on the picture they were drawn on, before its fresh canvas replaces it). `area` (the app's Each area): one area of
      * the selection, `{ maskCanvas(), crop }`, whose mask goes instead of the selection's (never through the upload cache,
-     * which stays the selection's) and whose crop the status line names.
+     * which stays the selection's) and whose crop the status line names. `omit` (the app's variants, item 60 V2): layer
+     * ids the picture sent leaves out (the layer the run varies); that picture never goes through the upload cache, which
+     * stays the picture with every layer.
      */
     async serializeForPrompt(opts = {}) {
         if (!this.base) return "{}";
         const id = this.node.id;
         const area = opts.area || null;
+        const omit = Array.isArray(opts.omit) && opts.omit.length ? opts.omit : null;
         await this.syncLayers();
         let baseRef = this.uploaded.baseRef;
-        if (!this.uploaded.baseHash || !baseRef) {
+        if (omit) {
+            if (!this.layers.some((l) => this.shown(l) && !this.isControl(l) && !omit.includes(l.id)) && this.base.ref) baseRef = this.base.ref;
+            else baseRef = (await this.uploadComposite({ forRun: true, omit }, `n${id}_base`)).ref;
+        } else if (!this.uploaded.baseHash || !baseRef) {
             let hash;
             if (!this.layers.some((l) => this.shown(l) && !this.isControl(l)) && this.base.ref) {
                 baseRef = this.base.ref;

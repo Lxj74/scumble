@@ -164,7 +164,7 @@ history entry would name it and it would be `false`.
 | `base` | ref | the picture the document started from. Required: a save refuses a state without it, and an open without it leaves the tab empty |
 | `prompt`, `negative` | strings | the prompt and the negative prompt |
 | `layers` | array | the layers, bottom to top (§4.1) |
-| `history` | array | the result history, the newest 100: `{ key, name, ref, x, y, w, h, prompt, negative, refs, layerId, time, seed, mode, denoise, orient, xf }`. `prompt` and `negative` (0.1.48) are the texts of the click that made the result, `refs` `{ img1: <layer id>, ... }` which layer each @img token named then (both left out when empty; an older Scumble keeps the prompt only). `orient` `{ turn, flip }` (0.1.31): the file turned by quarter turns and mirrored to fit `x, y, w, h`; left out when upright. `xf` (0.1.32): after a straighten, the map `[a, b, c, d, e, f]` from the file's unit square to the canvas (x' = a x + c y + e, y' = b x + d y + f), `x, y, w, h` its bounding box; left out otherwise. A reader that does not know them puts the file upright into `x, y, w, h` |
+| `history` | array | the result history, the newest 100: `{ key, name, ref, x, y, w, h, prompt, negative, refs, layerId, time, seed, mode, denoise, orient, xf, sel }`. `prompt` and `negative` (0.1.48) are the texts of the click that made the result, `refs` `{ img1: <layer id>, ... }` which layer each @img token named then (both left out when empty; an older Scumble keeps the prompt only). `orient` `{ turn, flip }` (0.1.31): the file turned by quarter turns and mirrored to fit `x, y, w, h`; left out when upright. `xf` (0.1.32): after a straighten, the map `[a, b, c, d, e, f]` from the file's unit square to the canvas (x' = a x + c y + e, y' = b x + d y + f), `x, y, w, h` its bounding box; left out otherwise. A reader that does not know them puts the file upright into `x, y, w, h`. `sel` `[x0, y0, x1, y1]` (0.1.65, item 60): the bounds of the selection the run was made from; a later run on the same crop box lands as a variant of the result only when its selection overlaps this one by half of the smaller (left out for entries from before, then the box decides alone; a straighten drops it) |
 | `seen` | array of strings | the history keys already looked at, the newest 200 |
 | `selection` | string or null | the selection mask as a PNG data URL (`data:image/png;base64,...`) |
 | `selectionBox` | `[x, y, w, h]` | only when the selection PNG holds a box of the mask instead of the whole canvas: where the box goes |
@@ -187,6 +187,7 @@ history entry would name it and it would be `false`.
 | `maskOff` | when true | the mask is switched off (kept, not applied; PSD's "disabled"); left out when false, and a reader that does not know it shows the mask on |
 | `match` | when on | colour match `{ strength, source }`, `source` `surroundings` or `underneath`; left out at strength 0 |
 | `locked`, `alphaLock` | when true | left out when false |
+| `vset`, `vno`, `vshown` | a member of a variant set (since 0.1.65) | `result` layers with role `none` that show as one row (docs/PLAN_VARIANTS.md §4): `vset` the set's id (a string), `vno` its number 1..n (the order the switch steps in), `vshown: true` on the one member the set shows (left out on the others, which are stored with `visible: false`). The members sit together, the shown one on top. A reader repairs what does not fit (a set of one becomes a plain layer, no or two shown members, gaps in `vno`, members apart). A document with a set writes format `version` 3: an older reader shows the same picture (the hidden members are hidden layers), opens it with its note and asks before saving over it; if saved anyway, the set becomes separate result layers, all pixels kept |
 | `filter`, `params`, `lut`, `plate` | filter | the filter type id (built-in, or `<plugin>.<id>`), its parameters (including `limit` since 0.1.44: `{ source, lo, hi, fLo, fHi, invert, color, tol }`, where a document with a limit writes `minReader` 3), a LUT `{ name, size, ref }` (the LUT stored as a PNG) or `null`, a grain plate `{ name, ref, w, h, mean, std }` or `null`. For `film.points` layers, `params.points` holds a list of control points (circle, ellipse, polygon, line); see `docs/FILM.md` for the shape parameters and fields |
 | `text` | text | the description `{ content, font, fontRef, size, color, bold, italic, align, lineHeight, letterSpacing, outline, outlineColor, res, turn, flip, angle, box }`; the rendered pixels are the layer's `ref`. `fontRef` is a ref to a font the user added, `null` for a bundled or system font (named only; a machine without it falls back). `turn` (quarter turns clockwise) and `flip` (mirrored before the turn, 0.1.31) and `angle` (degrees clockwise beyond the quarter turns, 0.1.32) say how the text is turned; `box` `[w, h]` is the upright render's size in render pixels (0.1.32). A reader that does not know `angle` shows the stored pixels until the text is edited, then draws it upright |
 
@@ -277,8 +278,8 @@ listed, or listed as `required: false` and missing) leaves the history, with a n
 | Case | What happens |
 |---|---|
 | `format` is not `"scumble"`, `version` is not an integer >= 1, `document` is not an object, `files` is not an array | refused |
-| `minReader` (`version` when it is missing) above the reader's version (`READER_VERSION`, 6) | refused before anything is imported: "made by a newer Scumble ... update Scumble to open it" |
-| `version` above `FORMAT_VERSION` (2), `minReader` within reach | opens with a note; the tab's file is marked `newer`, and a save in place asks first (*Save As / Overwrite / Cancel*) |
+| `minReader` (`version` when it is missing) above the reader's version (`READER_VERSION`, 7) | refused before anything is imported: "made by a newer Scumble ... update Scumble to open it" |
+| `version` above `FORMAT_VERSION` (3), `minReader` within reach | opens with a note; the tab's file is marked `newer`, and a save in place asks first (*Save As / Overwrite / Cancel*). The note says what this version does not know is kept; that holds for document fields, not for unknown layer fields: a save rebuilds the layers from the reader's own field list (a variant set of version 3 becomes separate result layers), so the ask before saving over the file is what protects it |
 | otherwise | opens |
 
 ### 6.3 Files into the mirror
@@ -407,7 +408,7 @@ Python's `zipfile` with `ZIP_STORED`, `mimetype` written first, is one way.
 ## 8. Versioning, for later writers
 
 - `FORMAT_VERSION` in `docfile.js` is what the app writes as `version`, `READER_VERSION` the highest `minReader` it
-  opens; derived from the `FEATURES` table. The current format is version 2 / reader 7.
+  opens; derived from the `FEATURES` table. The current format is version 3 / reader 7.
 - The `FEATURES` table (`electron/main/docfile.js`) controls version requirements:
   - Blend modes with reader requirements: rows generated dynamically from `READER_OF_BLEND` in `docfile.js` (kept equal to `renderer/editor/blend_modes.js`), e.g. `linear-light` (since 0.1.32): `minReader` 2; `dissolve`, `exclusion`, `linear-dodge`, `linear-burn`, `subtract`, `pin-light`, `hard-mix`, `color-dodge`, `color-burn`, `vivid-light`, `divide`, `hue`, `saturation`, `color`, `luminosity`, `darker-color`, `lighter-color` (since 0.1.46): `minReader` 5.
   - `maps` (since 0.1.33): format `version` 2.
@@ -426,6 +427,8 @@ Python's `zipfile` with `ZIP_STORED`, `mimetype` written first, is one way.
   - `posterize` (since 0.1.46): `minReader` 5 (filter layers of type `posterize`).
   - `lens-blur` (since 0.1.46): `minReader` 5 (filter layers of type `lens_blur`).
   - `relight` (since 0.1.47): `minReader` 6 (filter layers of type `relight`).
+  - `variants` (since 0.1.65): format `version` 3 (layers with `vset`); `minReader` not raised: an older reader shows the
+    same picture.
 - **Raise `version`** for an addition a v1 reader can carry without showing it and without harm: a new optional
   top-level field of `document` (it travels as an extra field), new plugin data, new keys inside `crop`, `gen`,
   `settings` and the other settings objects. A v1 reader opens such a file with a note and asks before saving over it.

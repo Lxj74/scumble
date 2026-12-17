@@ -25,17 +25,26 @@ export class HistoryPanelPart {
         for (let i = this.history.length - 1; i >= 0; i--) {
             const h = this.history[i];
             const layer = this.layers.find((l) => l.id === h.layerId) || null;
-            const item = el("div", "ipc-hitem" + (layer ? "" : " ipc-gone"));
+            // a variant of a set (item 60 §6.7): marked, and a click on its thumbnail shows it instead of a solo
+            const variant = this.variantOfEntry(h);
+            const item = el("div", "ipc-hitem" + (layer ? "" : " ipc-gone") + (variant ? " ipc-hvariant" + (variant.shown ? " ipc-hshown" : "") : ""));
             const thumb = document.createElement("canvas");
             thumb.width = 112; thumb.height = 112;
             thumb.dataset.hist = i;   // redrawThumbsOf finds it when the layer's mips land (C6 b)
-            thumb.title = "Solo: show only this result";
+            thumb.title = variant ? `Show this variant (${variant.index} of ${variant.count} of ${variant.row.name})` : "Solo: show only this result";
             this.drawHistoryThumb(thumb, h);
-            thumb.addEventListener("click", (e) => { e.stopPropagation(); if (primaryModifier(e) || e.shiftKey) { this.setCompare(primaryModifier(e) ? "a" : "b", h); return; } this.soloResult(h); });
+            thumb.addEventListener("click", (e) => {
+                e.stopPropagation();
+                if (primaryModifier(e) || e.shiftKey) { this.setCompare(primaryModifier(e) ? "a" : "b", h); return; }
+                const v = this.variantOfEntry(h);
+                if (v) { this.showHistoryVariant(v); return; }
+                this.soloResult(h);
+            });
             item.appendChild(thumb);
             const text = el("div", "ipc-htext");
             const title = el("b", null, h.name + (layer ? "" : " (discarded)"));
             text.appendChild(title);
+            if (variant) text.appendChild(el("span", "ipc-hvmark", `variant ${variant.index} of ${variant.count}${variant.shown ? " · shown" : ""}`));
             text.appendChild(el("span", null, `${h.w} × ${h.h} at ${h.x}, ${h.y}`));
             if (h.via) text.appendChild(el("span", "ipc-hvia", h.via));
             if (h.seed != null) {
@@ -58,7 +67,9 @@ export class HistoryPanelPart {
             item.appendChild(text);
             if (layer) {
                 item.appendChild(miniButton("solo", "Solo: show only this result", () => this.soloResult(h)));
-                item.appendChild(miniButton("trash", "Discard: remove the layer (the file stays, restore is possible)", () => this.removeLayer(layer.id), "ipc-del"));
+                item.appendChild(variant
+                    ? miniButton("trash", "Discard this variant (the file stays, restore is possible as a layer of its own)", () => { const v = this.variantOfEntry(h); if (v) this.discardVariant(v.row, v.layer); else this.removeLayer(layer.id); }, "ipc-del")
+                    : miniButton("trash", "Discard: remove the layer (the file stays, restore is possible)", () => this.removeLayer(layer.id), "ipc-del"));
             } else {
                 item.appendChild(miniButton("restore", "Restore this result as a layer", () => this.restoreResult(h)));
             }
@@ -160,9 +171,19 @@ export class HistoryPanelPart {
         loadImageEl(viewUrl(h.ref)).then((img) => { h.thumbImg = img; draw(img); }).catch(() => { /* ignore */ });
     }
 
+    /** A history thumbnail's click on a variant (§6.7): that variant shown in its set, its row active. */
+    showHistoryVariant(v) {
+        if (!v.shown) { if (!this.showVariant(v.row, v.layer)) return false; }
+        else { this.activeLayerId = v.layer.id; this.layerSel = new Set(); this.renderLayers(); this.draw(); this.setStatus(`${v.layer.name}: variant ${v.index} of ${v.count} is shown.`, "info"); }
+        return true;
+    }
+
     soloResult(h) {
+        // a hidden variant is shown in its set first (a switch, one undo step), then the solo: the other result rows hidden
+        const v = this.variantOfEntry(h);
+        if (v && !v.shown && !this.showVariant(v.row, v.layer)) return;
         for (const l of this.layers) {
-            if (l.kind !== "result") continue;
+            if (l.kind !== "result" || this.isHiddenVariant(l)) continue;
             l.visible = l.id === h.layerId;
         }
         const layer = this.layers.find((l) => l.id === h.layerId);
@@ -202,7 +223,7 @@ export class HistoryPanelPart {
             this.savedSelections = [];
             this.docMaps.replaceAll(null);
             this.guides = { x: [], y: [] };
-            this.compare = null;
+            this.endCompare({ quiet: true });
             this.selState.replace(null);
         }
         await this.setBasePixels(ref, px, { keepLayers, keep });
@@ -406,7 +427,7 @@ export class HistoryPanelPart {
             this.savedSelections = [];
             this.docMaps.replaceAll(null);
             this.guides = { x: [], y: [] };
-            this.compare = null;
+            this.endCompare({ quiet: true });
             this.selState.replace(null);
             await this.setBasePixels(ref, px, { keepLayers: false, keep });
             this._blankBase = true;

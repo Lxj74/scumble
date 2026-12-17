@@ -941,7 +941,7 @@ class Assistant {
         // an approved call's card keeps what its question would have said: the reason and the card's lines
         if (approved) this.emit("call", { call: call.id, name, args: canonical.args, action: "approved", reason: decision.reason, card: decision.card });
         else this.emit("call", { call: call.id, name, args: canonical.args, action: decision.action === "ask" ? "allowed" : "auto" });
-        const before = layers.map((l) => l.id);
+        const before = withVariantIds(layers);
         const startedAt = Date.now();
         let res;
         try {
@@ -980,9 +980,9 @@ class Assistant {
                 const answer = await this.read("list_layers", { doc });
                 const after = (answer && answer.layers) || [];
                 const named = idsNamedBy(name, parsed);
-                const fresh = after.map((l) => l.id).filter((id) => !before.includes(id) && !this.setOf(chat.seen, doc).has(id));
+                const fresh = withVariantIds(after).filter((id) => !before.includes(id) && !this.setOf(chat.seen, doc).has(id));
                 for (const id of named) if (fresh.includes(id)) this.setOf(chat.owned, doc).add(id);
-                for (const l of after) this.setOf(chat.seen, doc).add(l.id);
+                for (const id of withVariantIds(after)) this.setOf(chat.seen, doc).add(id);
                 if (name === "remove_layer" && canonical.args.layer && after.some((l) => l.id === canonical.args.layer)) {
                     res = withNote(res, "not removed; the layer may be locked");
                 }
@@ -1157,6 +1157,18 @@ function keyOf(call) {
 }
 
 /** The layer ids a tool's own answer names (§5, "Ownership" (a)). */
+/** The ids of list_layers' rows and of the hidden variants their `variants.items` list (item 60). */
+function withVariantIds(rows) {
+    const out = [];
+    for (const l of rows || []) {
+        if (!l) continue;
+        out.push(l.id);
+        const items = l.variants && Array.isArray(l.variants.items) ? l.variants.items : [];
+        for (const it of items) if (it && it.id && it.id !== l.id) out.push(it.id);
+    }
+    return out;
+}
+
 function idsNamedBy(name, result) {
     if (!result || typeof result !== "object") return [];
     const out = [];
@@ -1169,6 +1181,8 @@ function idsNamedBy(name, result) {
     if (name === "generate" || name === "upscale" || name === "realism_pass" || name === "glb_place" || name === "relight") { add(result.layer && result.layer.id); add(result.depthLayer && result.depthLayer.id); }
     // generate each_area (item 54): every area's result layer; split_layers: every new layer
     if ((name === "generate" || name === "split_layers") && Array.isArray(result.layers)) for (const l of result.layers) add(l && l.id);
+    // generate with a count (item 60 C): every landed run, the hidden variants too
+    if (name === "generate" && Array.isArray(result.variants)) for (const v of result.variants) add(v && v.id);
     if (name === "film_add_point" || name === "film_paste_points") add(result.layer);
     // key_screen: the Key layer (a layer summary) and the grey Fill layer under it (its id), when they landed
     if (name === "key_screen") { add(result.layer && result.layer.id); add(result.grey); }
@@ -1284,6 +1298,9 @@ function findLayer(layers, ref) {
     }
     const byId = layers.find((l) => l.id === want);
     if (byId) return { id: byId.id };
+    // a hidden variant of a row (item 60): list_layers lists it in its row's variants, by id only; the command decides
+    // whether it takes one (set_variant, edit_variants, compare) or refuses it with its own words
+    if (layers.some((l) => l.variants && Array.isArray(l.variants.items) && l.variants.items.some((i) => i.id === want))) return { id: want };
     const byName = layers.filter((l) => String(l.name) === want);
     if (byName.length === 1) return { id: byName[0].id };
     if (byName.length > 1) return { error: `several layers are called "${want}"` };

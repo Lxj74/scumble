@@ -58,7 +58,9 @@ layer, erase parts, change its blend mode, put filters and text on top. The pict
 The status line and the result's row in the history say where it ran ("FLUX 3 Image via Comfy Router, 23 s", or "via
 your ComfyUI"). An answer that comes back slightly shifted or scaled is lined up with the picture's edges, and *Match
 edges to the layer below* in a layer's menu does the same afterwards. Each result is one undo step of its own:
-Ctrl+Z takes exactly that result back, also when it lands after you went on working.
+Ctrl+Z takes exactly that result back, also when it lands after you went on working. Generate the same area again (or
+set *Count* to up to 8 runs at once) and the new results join the first as variants of one layer: one row, ◀ 2/4 ▶,
+Alt+, / Alt+. to step through them, *Compare* to put two side by side, *Keep this variant* for the one you want.
 
 ![Colour match: the same result layer at Match 0 % with a visible cold rectangle, and at 100 % blended into the ground; below, the layer row with the Match slider](docs/images/colour-match.jpg)
 
@@ -84,7 +86,7 @@ OpenRouter and more. Keys go into the system's credential store, never into a se
 
 Every feature is a command, and the commands are an MCP server: *Help › Copy MCP registration* (or, for Claude
 Desktop, the `.mcpb` file of every release, installed with one click), and Claude Code, Claude Desktop or any other
-MCP client gets 135 tools to open, select, generate, match and export, in the same window and with the same undo. (A built-in chat assistant on your own key is there too; see [The assistant](#the-assistant).)
+MCP client gets 137 tools to open, select, generate, match and export, in the same window and with the same undo. (A built-in chat assistant on your own key is there too; see [The assistant](#the-assistant).)
 
 ### Made for real files
 
@@ -370,7 +372,7 @@ and what it costs: [docs/ASSISTANT.md](docs/ASSISTANT.md).
   in workers. PNGs beyond the browser's canvas limit (up to 65,535 px a side, about a gigapixel) open and save in
   strips.
 - JavaScript plugins (filters with GPU and processor paths, panels, menu actions, tools, commands) and a command core
-  with 135 documented commands, 115 core and 20 from the built-in plugins ([docs/COMMANDS.md](docs/COMMANDS.md),
+  with 137 documented commands, 117 core and 20 from the built-in plugins ([docs/COMMANDS.md](docs/COMMANDS.md),
   [docs/PLUGINS.md](docs/PLUGINS.md)).
 - MCP server for any MCP client (an `.mcpb` bundle for Claude Desktop with every release), plus `--headless`,
   `--cmd` for scripts and `--run` for batches: a list of commands in one call, once per file of a folder

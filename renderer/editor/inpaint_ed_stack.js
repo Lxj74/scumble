@@ -95,14 +95,14 @@ export class StackPart {
      * (rendered at twice its size) 1 level at opacity 1 and 2 at 0.8 on its anti-aliased edge, a layer at a fractional
      * position 13 levels on its last column and row; unscaled layers at whole positions 0.
      */
-    boxReach(box, { forRun = true, upTo = null, loose = false } = {}) {
+    boxReach(box, { forRun = true, upTo = null, loose = false, omit = null } = {}) {
         const end = upTo == null ? this.layers.length : Math.max(0, Math.min(this.layers.length, upTo));
         const shown = [];
         let reach = 0;
+        const pass = { omit };
         for (let i = 0; i < end; i++) {
             const l = this.layers[i];
-            if (this.compareShow && l.kind === "result" && l.id !== this.compareShow) continue;
-            if ((!this.shown(l) && !(this.compareShow && l.id === this.compareShow)) || !l.px) continue;
+            if (!this.passShows(l, pass) || !l.px) continue;
             if (l.kind === "filter") {
                 const def = FILTERS[l.filter];
                 let r = def ? def.reach : 0;      // a filter that is not installed hands the picture on (applyFilter)
@@ -149,7 +149,7 @@ export class StackPart {
      * Null for a matched layer above a filter layer (its statistics would need the filtered picture at the sample
      * points; the region pass keeps that case) and with `InpaintEditor.stackMatch === false`, the A/B switch.
      */
-    stackPlan({ forRun = true, upTo = null, filters = false } = {}) {
+    stackPlan({ forRun = true, upTo = null, filters = false, omit = null } = {}) {
         if (!this.tileMode || !this.base || !partsUsable() || !arenaEnabled() || InpaintEditor.bands === false || InpaintEditor.stacks === false) return null;
         const bs = this.basePx;
         if (!bs || !isTilePixels(bs) || bs.width !== this.width || bs.height !== this.height) return null;
@@ -159,10 +159,10 @@ export class StackPart {
         // clipping (PLAN_0_1_31 §6 step 3), as drawLayersInto: an entry clipped to its base's entry (`clip`), which the
         // consumers turn into a coverage (the base's alpha through its mask at its opacity) folded into the entry's mask
         const entryOf = new Map();
+        const pass = { omit };
         for (let i = 0; i < end; i++) {
             const l = this.layers[i];
-            if (this.compareShow && l.kind === "result" && l.id !== this.compareShow) continue;
-            if ((!this.shown(l) && !(this.compareShow && l.id === this.compareShow)) || !l.px) continue;
+            if (!this.passShows(l, pass) || !l.px) continue;
             const cb = this.clipBaseOf(l, i);
             const clip = cb ? entryOf.get(cb) : null;
             if (cb && !clip) continue;
@@ -213,7 +213,7 @@ export class StackPart {
      * now on, so the file is the picture of this moment whatever is painted while the workers read it.
      */
     async stackSource(opts = { forRun: true }) {
-        const held = await this.holdStack(this.stackPlan(opts), { forRun: opts.forRun !== false });
+        const held = await this.holdStack(this.stackPlan(opts), { forRun: opts.forRun !== false, omit: opts.omit || null });
         if (!held) return null;
         return { source: stackRows(this.width, this.height, held.stores), layers: held.stores.length - 1, release: held.release };
     }
@@ -226,10 +226,13 @@ export class StackPart {
      * The clones are taken at once; then the colour-match statistics of the plan's matched layers are read from them
      * (`stackMatches`, a pool job each), so the held stack is the picture of this moment, match included.
      */
-    async holdStack(plan, { forRun = true, priority = EXPORT, group = null } = {}) {
-        const version = this.compositeVersion;   // the clones' version: their statistics are stamped with it, whatever moves while the jobs run
+    async holdStack(plan, { forRun = true, priority = EXPORT, group = null, omit = null } = {}) {
+        const version = this.cacheVersion(omit);   // a stack without some layers stamps its colour-match statistics as its own   // the clones' version: their statistics are stamped with it, whatever moves while the jobs run
         const held = this.holdStackNow(plan, { forRun });
         if (!held) return null;
+        // the layers the stack leaves out reach its filter steps too: a filter that reads the picture's statistics below
+        // it (Normalise, Haze, Relight) leaves them out as a region pass does (V6's review; bandFilter holds it)
+        if (omit && omit.length) held.omit = omit.slice();
         try { await this.stackMatches(held, { forRun, priority, group, version }); }
         catch (err) { held.release(); if (partsFailed(err)) return null; throw err; }
         return held;
@@ -475,7 +478,11 @@ export class StackPart {
                 const input = gpu || timed("upload", () => surfaceFromBytes(A, pw, ph));
                 if (!input) throw new Error(NO_PROGRAM);
                 gpu = input;
-                const out = timed("filter", () => this.bandFilter(st.filter, input, [px0, py0], prog.forRun, st.plain));
+                const omitBefore = this._omit;
+                if (prog.omit) this._omit = prog.omit;
+                let out;
+                try { out = timed("filter", () => this.bandFilter(st.filter, input, [px0, py0], prog.forRun, st.plain)); }
+                finally { this._omit = omitBefore; }
                 if (out === null) continue;   // a depth limit without a map over the picture: the layer shows nothing, the band stays
                 if (st.plain) { if (out !== input) free(input); gpu = out; continue; }
                 // at an opacity, in a blend mode or through a mask: the filtered band over the band it was made from
@@ -752,9 +759,9 @@ export class StackPart {
      * promise, so the picture is the one of this moment whatever the window does while the crop is planned), for
      * `readBoxBytes`' `held`; the caller releases it. Resolves to null when the stack cannot be held.
      */
-    holdRunStack({ forRun = true, priority = INTERACTIVE } = {}) {
+    holdRunStack({ forRun = true, priority = INTERACTIVE, omit = null } = {}) {
         if (!this.tileMode || this.huge || InpaintEditor.boxOverTiles === false) return Promise.resolve(null);
-        return this.holdStack(this.stackPlan({ forRun, filters: true }), { forRun, priority }).catch(() => null);
+        return this.holdStack(this.stackPlan({ forRun, filters: true, omit }), { forRun, priority, omit }).catch(() => null);
     }
 
     /**
@@ -764,13 +771,13 @@ export class StackPart {
      * over worker-composited bands; `how` "stack" or "program"), else `readBox` or the canvas backend's flatten, read
      * once ("canvas"). `data` may be a view on a SharedArrayBuffer (no ImageData over it; the stitch worker copies it).
      */
-    async readBoxBytes(box, { forRun = true, priority = INTERACTIVE, held: given = undefined } = {}) {
+    async readBoxBytes(box, { forRun = true, priority = INTERACTIVE, held: given = undefined, omit = null } = {}) {
         const [bx, by, bx1, by1] = box, w = bx1 - bx, h = by1 - by;
         if (!(w > 0 && h > 0)) throw new Error("an empty box");
         await this.relightIdle();   // relight's full shadow maps, not the quick map of a light on the move (F2.7)
         if (this.tileMode && !this.huge && w * h * 4 <= 0x7fffffff && InpaintEditor.boxOverTiles !== false) {
             // `held`: the stack taken earlier by `holdRunStack` (the caller releases it); else held here, now
-            const held = given !== undefined ? await given : await this.holdStack(this.stackPlan({ forRun, filters: true }), { forRun, priority });
+            const held = given !== undefined ? await given : await this.holdStack(this.stackPlan({ forRun, filters: true, omit }), { forRun, priority, omit });
             if (held) {
                 const group = "box" + nextPartsSeq();
                 try {
@@ -786,8 +793,9 @@ export class StackPart {
         }
         const c = makeCanvas(w, h);
         const ctx = c.getContext("2d", { willReadFrequently: true });
-        if (this.tileMode) ctx.drawImage(this.readBox(box, { forRun }), 0, 0);
-        else ctx.drawImage(this.flattenToCanvas({ forRun }), bx, by, w, h, 0, 0, w, h);
+        const o = omit && omit.length ? { forRun, omit } : { forRun };
+        if (this.tileMode) ctx.drawImage(this.readBox(box, o), 0, 0);
+        else ctx.drawImage(this.flattenToCanvas(o), bx, by, w, h, 0, 0, w, h);
         try { return { data: ctx.getImageData(0, 0, w, h).data, width: w, height: h, how: "canvas" }; } finally { c.width = 1; c.height = 1; }
     }
 
@@ -819,7 +827,7 @@ export class StackPart {
      * takes (a colour match, a live stroke, a mask off the tile grid) are repeated here, and `forRun` defaults the
      * way `drawLayersInto` defaults it.
      */
-    passStores(source, box, scale, { forRun = false, upTo = null, baseOnly = false, controlOnly = false, skipFilters = false } = {}) {
+    passStores(source, box, scale, { forRun = false, upTo = null, baseOnly = false, controlOnly = false, skipFilters = false, omit = null } = {}) {
         const skip = skipFilters;
         const out = [];
         const vp = { x: box[0], y: box[1], w: box[2] - box[0], h: box[3] - box[1], sx: scale, sy: scale };
@@ -841,10 +849,10 @@ export class StackPart {
         if (!controlOnly) add(this.basePx, 0, 0, this.width, this.height);
         const end = baseOnly || controlOnly ? 0 : upTo == null ? this.layers.length : Math.max(0, Math.min(this.layers.length, upTo));
         const drawn = new Set();
+        const pass = { omit };
         for (let i = 0; i < end; i++) {
             const layer = this.layers[i];
-            if (this.compareShow && layer.kind === "result" && layer.id !== this.compareShow) continue;
-            if ((!this.shown(layer) && !(this.compareShow && layer.id === this.compareShow)) || !layer.px) continue;
+            if (!this.passShows(layer, pass) || !layer.px) continue;
             const cb = controlOnly ? null : this.clipBaseOf(layer, i);
             if (cb && !drawn.has(cb)) continue;
             if (skip && layer.clip) {
@@ -940,11 +948,12 @@ export class StackPart {
         return m;
     }
 
-    readBox(box, { forRun = true, upTo = null } = {}) {
-        let reach = this.boxReach(box, { forRun, upTo });
+    readBox(box, { forRun = true, upTo = null, omit = null } = {}) {
+        let reach = this.boxReach(box, { forRun, upTo, omit });
         const o = upTo == null ? { forRun } : { forRun, upTo };
+        if (omit && omit.length) o.omit = omit;
         // E5: no whole flatten exists of a document larger than any canvas; its box is a region pass (see `bandPlan`)
-        if (!Number.isFinite(reach) && this.huge) reach = this.boxReach(box, { forRun, upTo, loose: true });
+        if (!Number.isFinite(reach) && this.huge) reach = this.boxReach(box, { forRun, upTo, loose: true, omit });
         if (Number.isFinite(reach)) return this.sampleRegion("image", box, 1, { ...o, pad: reach });
         const flat = this.compositeCanvas(o);
         const c = makeCanvas(box[2] - box[0], box[3] - box[1]);

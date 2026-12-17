@@ -406,8 +406,8 @@ export const RunCommandsPart = {
         },
     },
     generate: {
-        needsImage: true, description: `Generate with the selected recipe: the selected area (with context) goes to the model, the answer comes back as a result layer. Waits for it. prompt_sent is the prompt as the model got it (each @img token written as that model's name for its picture; on a local ComfyUI recipe as the graph numbers the picture in the node's batch, e.g. <image3>); notes says what the route or the recipe left out (and when a selection of several separate areas goes as one crop scaled to under half its size, that each area on its own would be sharper); seed is the seed the model got, null when the route sends none (FLUX 3 Image); loras_sent the LoRAs the run loaded, [{ name, strength }] in their order (the selected recipe's switched-on rows on your ComfyUI or Comfy Cloud, set_generation loras; [] for an API run). each_area: generate each separate area of the selection on its own (status areas: 2 to ${AREA_CAP} areas; the parts whose crops would overlap are one area, specks below max(256 px, a 20,000th of the picture) outside every area are left out): the same prompt and the selected recipe, each area its own crop and run, one after another (on your ComfyUI too: the next area is queued once the one before landed), each result its own layer; an API run is charged once per area. The document's selection is not changed by it; while it runs, a turn, a crop or resize, generate_new and a plain generate on that document are refused, and on your ComfyUI it refuses to start while a render of the document is still there. timeout bounds the whole run: no area starts that the time left would not hold. It answers areas, generated (the results that landed), layers, sent (the areas that went out, charged on an API model), not_sent, still_running (an area left running on your ComfyUI when it stopped, null), cancelled, stopped (cancel, recipe: the recipe changed, time, failed, or null), failed (the error that stopped it, null), said (a cancel's words for an area that had gone out: whether it is charged), left_out, notes (the areas' run notes, once each), status and seconds; cancel_run stops the run going and the areas not yet sent.`,
-        params: { timeout: P.timeout(600), each_area: P.bool(`generate each separate area of the selection on its own (2 to ${AREA_CAP} areas)`, { default: false }) },
+        needsImage: true, description: `Generate with the selected recipe: the selected area (with context) goes to the model, the answer comes back as a result layer. Waits for it. prompt_sent is the prompt as the model got it (each @img token written as that model's name for its picture; on a local ComfyUI recipe as the graph numbers the picture in the node's batch, e.g. <image3>); notes says what the route or the recipe left out (and when a selection of several separate areas goes as one crop scaled to under half its size, that each area on its own would be sharper); seed is the seed the model got, null when the route sends none (FLUX 3 Image); loras_sent the LoRAs the run loaded, [{ name, strength }] in their order (the selected recipe's switched-on rows on your ComfyUI or Comfy Cloud, set_generation loras; [] for an API run). count: how many runs on the same area (1-8, default 1; the window's Count field is the user's and is not read here): each run gets its own seed (the document's seed for the first, then a random one each while seed_random is on, else seed + 1, + 2 ...), all land as variants of one layer (with as layer, n layers); an API recipe's runs go one after another, each landed before the next is sent and each charged; a recipe on your ComfyUI queues all of them at once and the command waits for them all; with each_area, that many per area; ignored (one run) for an upscaler or the Realism Pass recipe; variants lists the landed results [{ id, index (its place in the set, null for a layer of its own), seed }] (one entry for a count of 1), count { asked, sent, landed, stopped (cancel, recipe, area: the selection changed, failed, or null) }; cancel_run stops the run in flight and the runs not yet sent. as: where the result lands. With auto (the document's setting Same area again, a variant by default) a run on the same crop box as a result layer lands as a variant of that layer: the shown one, made from the picture under the layer (its variants are left out of the crop and of the colour match); landed_as says variant or layer and variant is { set, index, count } (null for a layer; notes says why when it fell back to a new layer: the layer was locked or removed during the run). layer: a new layer. variant: a variant of the active result layer whatever its box. each_area: generate each separate area of the selection on its own (status areas: 2 to ${AREA_CAP} areas; the parts whose crops would overlap are one area, specks below max(256 px, a 20,000th of the picture) outside every area are left out): the same prompt and the selected recipe, each area its own crop and run, one after another (on your ComfyUI too: the next area is queued once the one before landed), each result its own layer; an API run is charged once per area. The document's selection is not changed by it; while it runs, a turn, a crop or resize, generate_new and a plain generate on that document are refused, and on your ComfyUI it refuses to start while a render of the document is still there. timeout bounds the whole run: no area starts that the time left would not hold. It answers areas, generated (the results that landed), layers, sent (the areas that went out, charged on an API model), not_sent, still_running (an area left running on your ComfyUI when it stopped, null), cancelled, stopped (cancel, recipe: the recipe changed, time, failed, or null), failed (the error that stopped it, null), said (a cancel's words for an area that had gone out: whether it is charged), left_out, notes (the areas' run notes, once each), status and seconds; cancel_run stops the run going and the areas not yet sent.`,
+        params: { timeout: P.timeout(600), count: P.int("how many runs on the same area, each with its own seed, landing as variants of one layer (1-8)", { default: 1 }), each_area: P.bool(`generate each separate area of the selection on its own (2 to ${AREA_CAP} areas)`, { default: false }), as: P.enum("where the result lands: auto (the document's Same area again: a variant of the result layer whose box the run has, else a new layer), layer (a new layer), variant (a variant of the active result layer; refused without one)", ["auto", "layer", "variant"], "auto") },
         async run(ed, a) {
             if (a.each_area) return generateEachArea(ed, a);
             // the selection's separate areas counted before the run, so its notes can say when one crop of all of them
@@ -426,17 +426,22 @@ export const RunCommandsPart = {
             // a provider run is over when ed.generate() returns, so `seconds` counts from here
             if (ed.providerPending) throw refusal("a run is still going on this document");
             const started = Date.now(), limit = clampInt(a.timeout, 5, 3600, 600) * 1000;
-            const run = await ed.generate();
+            const count = clampInt(a.count, 1, 8, 1);
+            ed.lastCount = null;
+            const run = await ed.generate({ ...(a.as === "layer" || a.as === "variant" ? { as: a.as } : {}), count });
             if (run && run.error) throw run.error;
             // a provider run has landed its layer when generate() returns: a sentence in its status that reads "failed"
             // (a note of the route) is no failure of the run
             if (ed.history.length <= n0 && failed()) throw new Error(ed.status);
             const t0 = Date.now();
             const provider = host.recipe && host.recipe.kind === "provider";
+            // a count (item 60 C): the runs it sent; on your ComfyUI all of them are waited for
+            const lc = ed.lastCount || null;
+            const want = lc ? Math.max(1, lc.sent) : 1;
             let idleSince = 0;
             while (Date.now() - t0 < limit) {
                 await wait(500);
-                if (ed.history.length > n0) break;
+                if (ed.history.length >= n0 + want) break;
                 if (failed()) throw new Error(ed.status);
                 if (provider) { if (!ed.providerPending) break; continue; }
                 // the queue went idle without a result: the run failed elsewhere in the graph
@@ -446,13 +451,22 @@ export const RunCommandsPart = {
                     if (idle && Date.now() - t0 > 3000) { idleSince = idleSince || Date.now(); if (Date.now() - idleSince > 2500) break; } else idleSince = 0;
                 } catch (_) { /* ignore */ }
             }
-            await until(() => ed.history.length > n0 || failed(), Math.max(30000, Math.min(limit - (Date.now() - t0), 180000)), 250);
+            await until(() => ed.history.length >= n0 + want || failed(), Math.max(30000, Math.min(limit - (Date.now() - t0), 180000)), 250);
             if (ed.history.length <= n0) throw new Error("no result arrived: " + (ed.status || "the run produced nothing"));
             const h = ed.history[ed.history.length - 1];
             const layer = ed.layers.find((l) => l.id === h.layerId);
             // prompt_sent: the prompt as the model got it, each @img token written as the model's name for its picture;
             // notes: what the route (or a local recipe's slots) left out; boxes: how many boxes went in the prompt
-            return { layer: layer ? layerSummary(ed, layer) : null, seed: h.seed, mode: h.mode, status: ed.status, seconds: Math.round((Date.now() - started) / 100) / 10, prompt_sent: ed.lastSentPrompt, notes: ed.lastRunNotes || [], boxes: ed.lastSentBoxes || 0, loras_sent: ed.lastLoras || [] };
+            // item 60 V2: whether it landed as a variant of a layer (its set, its place, the set's size), and why not when an
+            // auto variant fell back to a layer of its own
+            const ld = ed.lastLanding && layer && ed.lastLanding.layerId === layer.id ? ed.lastLanding : null;
+            const variant = ld && ld.landedAs === "variant" ? { set: ld.set, index: ld.index, count: ld.count } : null;
+            const notes = [...(ed.lastRunNotes || []), ...(ld && ld.note ? [ld.note] : [])];
+            // every result of the click that landed (a count's runs), in their order
+            const landed = ed.history.slice(n0).filter((e) => e && e.layerId != null && ed.layers.some((l) => l.id === e.layerId));
+            const variants = landed.map((e) => { const l = ed.layers.find((x) => x.id === e.layerId); return { id: e.layerId, index: l && l.vset ? l.vno || null : null, seed: e.seed != null ? e.seed : null }; });
+            const countInfo = { asked: lc ? lc.asked : 1, sent: lc ? lc.sent : 1, landed: variants.length, stopped: lc ? lc.stopped || null : null };
+            return { layer: layer ? layerSummary(ed, layer) : null, seed: h.seed, mode: h.mode, status: ed.status, seconds: Math.round((Date.now() - started) / 100) / 10, prompt_sent: ed.lastSentPrompt, notes, boxes: ed.lastSentBoxes || 0, loras_sent: ed.lastLoras || [], landed_as: variant ? "variant" : "layer", variant, variants, count: countInfo };
         },
     },
     cancel_run: {

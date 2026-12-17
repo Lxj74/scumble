@@ -693,8 +693,8 @@ export class RelightPart {
         const p = this.pointer, q = this.pending;
         const parts = [this.pixelVersion, this.compositeVersion, this.width, this.height,
             this.canvas.width, this.canvas.height, Math.round(v.x * 8), Math.round(v.y * 8), v.scale, v.angle || 0,
-            this.peekBase ? 1 : 0, this.compare ? `${this.compare.a}:${this.compare.b}:${this.compare.split}` : 0,
-            this.compareShow || 0, this.filterPreview || 0, this.viewTilt() || 0,
+            this.peekBase ? 1 : 0, this.compare ? `${this.compare.mode}:${this.compare.a}:${this.compare.b}:${this.compare.id}:${this.compare.split}` : 0,
+            this.compareShow || 0, this.compareHide || 0, this.compareLocal || 0, this.filterPreview || 0, this.viewTilt() || 0,
             this.maskView ? `${this.maskView.id}:${this.maskView.mode}` : ""];
         for (const l of this.layers) {
             parts.push(l.id, this.shown(l) ? 1 : 0, l.opacity, l.blend, l.role, l.x, l.y, l.w, l.h,
@@ -759,8 +759,9 @@ export class RelightPart {
             else if (bs) ctx.drawImage(this.displaySource(bs, this.view.scale, true), 0, 0, this.width, this.height);
             return;
         }
-        if (this.compare && this.compare.a && this.compare.b) {
-            // A left, B right: two passes with the other result hidden; caches are invalidated between them
+        if (this.compareOn() && !this.compareGone()) {
+            // A left, B right: two passes, each with its side's rule (compareSide: the other result hidden, a set's other
+            // members only, or the layer left out); each side is a composite version of its own (withCompareSide)
             const split = Math.min(0.95, Math.max(0.05, this.compare.split ?? 0.5));
             for (const side of ["a", "b"]) {
                 ctx.save();
@@ -770,13 +771,9 @@ export class RelightPart {
                 ctx.clip();
                 this.applyViewTransform(ctx);
                 this.applyTilt(ctx);
-                this.compareShow = this.compare[side];
-                this.uploaded.baseHash = null;
-                this.drawViewComposite(ctx);
+                this.withCompareSide(side, () => this.drawViewComposite(ctx));
                 ctx.restore();
             }
-            this.compareShow = null;
-            this.uploaded.baseHash = null;
             this.applyViewTransform(ctx);
             return;
         }

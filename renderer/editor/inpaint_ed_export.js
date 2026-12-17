@@ -65,6 +65,7 @@ export class ExportPart {
         layers.push({ name: "Background", x: 0, y: 0, canvas: bg, opacity: 1, visible: true, blend: "normal" });
         let skipped = 0;
         for (const l of this.layers) {
+            if (this.isHiddenVariant(l)) continue;   // a set goes as its row, the variant shown (item 60 §6.4)
             if (sec) layers.push(...sec.at(l));
             if ((l.kind === "filter" && !this.isFillLayer(l)) || !l.px) { skipped++; continue; }
             const w = Math.max(1, Math.round(l.w)), h = Math.max(1, Math.round(l.h));
@@ -119,6 +120,7 @@ export class ExportPart {
         const sec = psd ? this.psdSections() : null;
         const sections = (list) => list.map((meta) => ({ meta, open: null }));
         for (const l of this.layers) {
+            if (this.isHiddenVariant(l)) continue;   // a set goes as its row, the variant shown (item 60 §6.4)
             if (sec) out.push(...sections(sec.at(l)));
             if ((l.kind === "filter" && !this.isFillLayer(l)) || !l.px) { skipped++; continue; }
             const w = Math.max(1, Math.round(l.w)), h = Math.max(1, Math.round(l.h));

@@ -1,0 +1,65 @@
+{
+ "size": [
+  15000,
+  15000
+ ],
+ "variant": 3000,
+ "tiles": false,
+ "empty": {
+  "arenaMB": 0,
+  "arenaSlots": 0,
+  "heapMB": 18
+ },
+ "base": {
+  "arenaMB": 0,
+  "arenaSlots": 0,
+  "heapMB": 22
+ },
+ "eight_layers": {
+  "arenaMB": 0,
+  "arenaSlots": 0,
+  "heapMB": 22
+ },
+ "joined": {
+  "arenaMB": 0,
+  "arenaSlots": 0,
+  "heapMB": 22
+ },
+ "members": 8,
+ "fit": {
+  "switch_ms": [
+   6.2,
+   6.8
+  ],
+  "frame_ms": [
+   23,
+   28
+  ],
+  "settled_ms": [
+   32.3,
+   36.9
+  ],
+  "n": 8
+ },
+ "one_to_one": {
+  "switch_ms": [
+   51,
+   51.8
+  ],
+  "frame_ms": [
+   280.7,
+   290.2
+  ],
+  "settled_ms": [
+   281.4,
+   291.4
+  ],
+  "n": 8
+ },
+ "after_switches": {
+  "arenaMB": 0,
+  "arenaSlots": 0,
+  "heapMB": 20
+ },
+ "undo_steps": 2
+}

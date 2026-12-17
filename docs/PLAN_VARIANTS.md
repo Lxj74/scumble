@@ -1,6 +1,7 @@
 # Variants on a result layer, and Compare without / with a layer: the design plan (item 60)
 
-**Status: designed 2026-11-07 against `8689d49` (branch `wasm-kernels`), read-only: nothing built, nothing measured.**
+**Status: designed 2026-11-07 against `8689d49` (branch `wasm-kernels`), read-only: nothing built, nothing measured.
+Decided and started 2026-12-17 on the branch `variants` (§12: the answers to §10, and the count on Generate).**
 Line numbers are from that commit; `renderer/editor/inpaint_canvas.js` and `renderer/editor/host.js` will be split by
 item 56 before this is built (see §8), so grep the name before editing. Facts are **read** in the code unless marked
 **inferred**; every effort figure is inferred. The user's words (CLAUDE.md item 60, 2026-11-07): "another run on the
@@ -548,3 +549,350 @@ and a new generation on the layer adds more; the layer's mask is the selection's
 AI plugin keeps a strip of results per generation and applies one into a layer. Scumble's design differs where its own
 pieces decide: each variant keeps its own edge fit, colour match and mask, the history panel already lists every run, and
 Compare puts two variants (or a layer and the picture without it) side by side.
+
+## 12. Decided (the user, 2026-12-17) and the count on Generate
+
+The user asked (2026-12-17) for "mehrere inpaints rendern und dann das beste auswählen ... eine ebene kann mehrere
+seitliche ergebnisse haben wenn batch aktiv ist", was shown this plan with its §10 recommendations and the count below,
+and answered "ok, dann lass uns das noch bauen und dann machen wir nen release". So:
+
+- **Q1-Q20: the recommendations, as written in §10**, with one change: **Q8, the keys, are Alt+, and Alt+.**, not `,` /
+  `.`, because item 83 (`docs/PLAN_SHORTCUTS.md` §5.2, decided 2026-12-08) gave `,` / `.` to the brush size. Alt (not
+  AltGr, which arrives as Ctrl+Alt) with the comma and the period is free in the editor's key handler; V3 checks the
+  plugin keys and, on the Mac build, `inpaint_platform.js`.
+- **Q16** has no recommendation in §10; decided unattended at V4 (2026-12-17, the user asleep): **no held key**, the
+  view bar's button and the layer menu only (§13 V4).
+- **Q21: now**, on the branch `variants` (item 56's split is done, so the anchors of §1 are found again by name; the line
+  numbers above are stale). The branch merges into `main` before the next release, which carries it.
+- **New: the count (C).** A field *Count* (1-8, default 1) beside Generate, held per document in `genSettings.count`
+  (rides in `gen` like `gen.boxes`, no format row). One click with a count of n makes n runs on the same area, and all
+  of them land as variants of one layer (the first landing makes the set when there is no target yet, through the
+  reservation of §5.2 step 5, which then serves API runs too):
+  - **API recipes:** the n runs go one after another inside the click (one API run per document stays the rule,
+    `providerPending`); each gets its own seed where the recipe has one (the recipe's seed row, else the provider's
+    random); the status line counts "run 2 of 4"; the cost line, where a recipe shows one, says "x n"; Cancel stops the
+    run in flight and the ones not sent.
+  - **Recipes on the user's ComfyUI:** n prompts queued at once, each with its own seed (the seed row randomized per
+    prompt, as a repeated click does), all with the same reservation.
+  - **Each area:** n variants per area.
+  - **Not for:** Generate new, the upscale of a selection, the Realism Pass, relight, a key (§5.3): the count applies to
+    Generate on a selection only, and the field is hidden or ignored there.
+  - **With *Same area again* set to "a new layer"** (or Shift+Generate), a count of n gives n plain layers, as n clicks
+    would.
+  - **MCP:** `generate` takes `count` (1-8); its answer lists the landed members (`variants: [{ id, index, seed }]`).
+  - **Session C** comes after V2 (it needs the landing): about 0.5-1 day (inferred), Normal tier, steps in the
+    `variants` gate (an API count of 3 on the loopback provider: one set of three, three seeds sent; a local count of 3
+    on the stubbed queue: one set of three; Cancel after the first: one plain layer and no more requests).
+
+## 13. As built
+
+**V0, 2026-12-17 (branch `variants`).** `passShows(l, opts)` in `inpaint_ed_composite.js` (beside `shown`) is the one rule
+of the five walks that repeated the two `compareShow` lines: `drawLayersInto`, `boxReach`, `stackPlan`, `passStores`
+(`inpaint_ed_stack.js`) and `nextIsFilterLayer` (`inpaint_ed_filters.js`); `drawComposite`'s filter check asks it too.
+`omit` is **an array of layer ids** (JSON-safe: `compositeCanvas` keys on `JSON.stringify(opts)`, where a Set would read
+`{}`). A walk with `omit` holds it in `this._omit` for its synchronous run (restored in its `finally`), so the nested
+passes under it (a filter's input, `belowColourStats`, `pictureStats`, `sampledMatchStats`: they call `sampleRegion`
+with only `{ forRun, upTo }`) leave the same layers out without threading. **Caches:** every cache stamped with
+`compositeVersion` that a walk can fill (`compositeCanvas`' `flatCache`, `filteredCanvas`' `_fcache*`,
+`_bcstats*`, `_picStats*`, `_mcache*`, `_mstats`, `_mstatsSample*`) is stamped with `cacheVersion()` instead:
+`compositeVersion`, plus `":" + ids` while a pass leaves layers out, so a pass without a layer never takes an entry of
+the picture with it nor leaves one behind (the relabels in `bumpComposite` and the match's strength tick only move
+numeric stamps, so the omit entries just age out). `holdStack(plan, { omit })` stamps the stack's colour-match statistics
+with `cacheVersion(omit)`. `omit` reaches `boxReach`, `stackPlan`, `passStores`, `holdStack`, `holdRunStack`,
+`readBoxBytes`, `readBox`, `stackSource`, `bandPlan` / `bandSource` (their `o` kept it out before) and, through opts,
+`flattenToCanvas`, `compositeCanvas`, `sampleRegion`, `encodeComposite`, `uploadComposite`. `belowSignature` holds
+`_omit`, `compareHide`, `compareLocal` and a member's `vset:vshown`; `sceneSignature` and the two `readSig` in
+`host_pictures.js` / `host_relight.js` hold `compareHide`, `compareLocal`. `glCompositeUsable` refuses while
+`compareHide` or an omit is on. Not touched: `snapTargets` (`inpaint_ed_geometry.js`, its own compare rule; V4), the
+local run's `uploaded.baseHash` slot (V2, §9 trap 2), `compareHide` / `compareLocal` are never set outside the test.
+The editor step `a_pass_without_a_layer_equals_the_picture_with_it_hidden`: a base, the omitted layer, a colour-matched
+layer over it and a blur filter; on `readBoxBytes` (tiles: the stack program; canvas: the flatten), `flattenToCanvas`,
+`compositeCanvas`, a sampled `sampleRegion` at 0.5, and on tiles `readBox` and `encodeComposite`: the pass without the
+layer equals the picture with it hidden byte for byte, and the picture with it read again is unchanged (no cache taken
+over); then Compare's side against the picture with that result alone, and `compareLocal`'s rule. Mutation round, seven
+mutants, each against a fresh instance, all killed by the step: the omit line, `cacheVersion` plain, `stackPlan`'s omit,
+`holdStack`'s stamp, the walk's `_omit` not held, the compare branch inverted, `compareLocal` ignored.
+`build_node.py --check`: only the known stale px files (the node is behind; no host member added).
+**V1, 2026-12-17 (branch `variants`).** `renderer/editor/variants.js` (pure, in `build_node.py` FILES):
+`normalizeVariants` (the six rules of §4.2 in the order 5, 1, 6, 2, 3 / 4, idempotent; `gather` puts the hidden members
+directly under the shown one in `vno` order), `switchVariant` (the shared fields of §4.3 handed on, the new one on top of
+the block), `variantAt` (`k` or `step`, wrapping), `joinVariants`, `splitVariants` (`nameOf` names the hidden ones by
+their history entry), `keepVariant`, `discardVariant` (the next lower shown, the next higher for the first; a set of one
+left becomes plain), `variantTarget` (§5.2 steps 1, 3, 4: boxes equal within half a pixel, entries with `xf` skipped, a
+hidden member's entry finds its row, `as` "variant" without a candidate takes the active result layer or refuses),
+`VariantReservations` (§5.2 step 5: `reserve` / `record` / `layerOf` / `settle`). The editor part
+`inpaint_ed_variants.js` `VariantsPart` (installed last): `rowLayers`, `isHiddenVariant`, `variantRow`, `variantMembers`,
+`variantInfo` (the §7 shape: `set`, `shown`, `count`, `items` with seed, mode, prompt), `newVariantSetId`, `variantBusy`
+(locked, a stroke held, a gesture), `showVariant` (one `layers` step per run of switches: the step carries
+`variantSet` / `variantGen`, merged while it is the top step and `historyGen` has not moved; an undo pops it, a redo's
+`pushOther` carries no mark), `joinAsVariants`, `splitVariants`, `keepVariant`, `discardVariant`, each one `layers` step.
+`normalizeGroups` runs `normalizeVariants` first (so members take the shown one's group before the group rules).
+`duplicateLayer` drops the three fields on the copy (taken from V3: a copy would have been a second shown member).
+**Format:** `getValue` writes `vset`, `vno`, `vshown`; `setValue` reads them on pixel layers; `FEATURES` row `variants`
+(since 0.1.65, `version` 3, no `minReader`), so `FORMAT_VERSION` is 3; `docs/DOCUMENTS.md` §4.1, §6.2 (the reader is 7,
+the note's "kept" is not true of layer fields), §8. **Tests:** `tools/variants_test.js` (56 checks; gate `variants`;
+`VARIANTS_MODULE` points it at a mutated copy), 13 mutants of the pure rules all killed; the `document` gate's step
+`a_variant_set_round_trips` (a set of three with variant 2 shown under a plain layer: saved, closed, opened, the state,
+order, members, pixels and flatten equal; header version 3 with minReader 1; the fields stripped open as plain layers with
+one result shown and the same picture; a damaged set loads repaired), five format mutants all killed (getValue's fields,
+its `vshown`, setValue's read, the FEATURES row, `normalizeGroups` without the sets). Gates `lint types variants document
+docux groups editor` green on both backends. `nodecopy` fails on the user's live node folder (`f7f278f`, the 0.1.57
+editor: its `js/host.js` lacks `vlmLoaded`, which the editor reads since 0.1.59; not V1's); the same build and
+`node_test` against a copy of `dist/node_ming` (`029744d`) pass, 68 host members, no member added.
+Not built in V1 (V3): the row in `renderLayers`, the operations of §6.3 beyond the four data ones (merge, stepLayer,
+solo, showAllLayers, setLayerRole), the keys. 
+**V2, 2026-12-17 (branch `variants`).** The rule at the click lives in the app's host only: `renderer/editor/host_variants.js`
+`HostVariantsPart` (spread last into `host`; no member the editor calls, so the node's host needs nothing):
+`variantBox` (the run's crop planned its way: `planFrame` with `cropLimits()`, which are null for a local recipe and so
+give the node's box; an area's `planBox` of its `bounds()`, a local area's own `crop`; the whole picture without a
+selection), `variantPlan` (§5.2 steps 1, 3-5: the click's or the agent's `as`, else `genSettings.variants` "auto" / "off";
+`variantTarget`; with a target `{ set, of, box, explicit, omit }` (`omit` the target's members), without one a set id
+reserved for the box in `editor._variantReserved` (`VariantReservations`), whose first landed layer, once there, is
+omitted by the later runs too; a refusal for `as` "variant" without a result layer), `variantOmitNow` (the members as
+they are at the finish's read) and `variantSettle`. **API runs:** `runProvider` plans before its token (a refusal sends
+nothing), passes `omit` to `prepareCropAsync` (`holdRunStack`, `regionBytes`, the window fallback's `regionOf` /
+`flattenToCanvas`) and a function to `finishResultAsync`'s new seventh argument (the colour match's region, the window's
+`finishResult` too; `omitList` in `stitch.js` takes an array or a function), puts `variant` on the result, and settles the
+reservation when the run fails or its tab closed. **Local runs:** `queueGenerate` is a wrapper over `queueGenerateRun`
+that settles on a throw or a run without a prompt id; the plan is made just before the uploads (`sopts.omit`), never for
+an upscale, the pass or Generate new (§5.3); `serializeForPrompt` with `omit` uploads the composite without those layers
+outside the upload cache (`uploaded.baseHash` stays the picture with every layer; no cache slot of its own, so each such
+run encodes once, §9 trap 2 kept by not caching), the base file itself when nothing else is shown; `variant` rides in
+`ed._sentTexts`, and `host.js` `localRunEnded` settles a prompt that ended with its sent texts still kept (no result came).
+**The landing:** `addResults` keeps its own undo step per result (0.1.57's Q19, not §5.4 step 3's "no step") and calls
+`landAsVariant` (`inpaint_ed_variants.js`): the target is the set's shown member, else the plain layer `of`, else the
+reservation's recorded layer; gone, not a result with role none, locked, or (not explicit) a landed box other than the
+click's: a layer of its own and `${layer} is a new layer: ...` after the status line; else the new layer joins (a plain
+target gets the reserved id or a new one, `vno` 1), `vno` = largest + 1, the shown one's `match` copied, `switchVariant`
+hands on the shared fields and places it on top of the block, `visible` true, active. The first landing of a reservation
+records its layer; every landing settles. A variant skips `layerLanded` (Florence-2's naming: the row was named at its
+first result). `lastLanding` holds `{ layerId, landedAs, note, set, index, count }`. Status: "Result 5 is variant 2 of 2
+of Result 1 (...)". **UI:** *Same area again* ("a variant of its layer" / "a new layer") under Highres fix
+(`buildGenerateExtras`, `editor._variantsSelect`, synced in `syncGenControls`; held in `genSettings.variants`, which rides
+in `gen`, no format row); Shift+click on Generate and Ctrl+Shift+Enter (both key paths) pass `as: "layer"`;
+`editor.generate(opts.as)` passes it on. **MCP:** `generate` takes `as` (auto / layer / variant) and answers `landed_as`,
+`variant: { set, index, count } | null`, the fallback's reason in `notes`. Not built: `each_area`'s per-area `variant` in
+`layers` (V5), the keys' hint in the status line (V3). **Tests:** `tools/variants_test.py` (the gate `variants` runs it
+after `variants_test.js`): the second run joins as variant 2 with none of variant 1's red (the colour match on), one undo
+takes the landing back and a redo brings it, a third run with variant 1 (red) shown and the colour match off has none in
+its crop; `as` "layer", another box and the setting "a new layer" make layers; `as` "variant" without a result layer is
+refused with nothing sent; a target locked during a slow run gets a layer and the word; four queued local runs land as one
+set of four with no reservation left, a fifth run sends the same picture (the same hashed file) as the first, one `as`
+"layer" sends the set's shown variant; a failed local run lets go of its reservation; Each area twice gives each of three
+areas two variants. Mutation round, eight mutants, each against a fresh instance (`v2m_*`), all killed: the crop's omit,
+the finish's omit, the local upload's omit, the lock check, the end's settle, the join, the reservation's record, an area's
+box. Gates: `variants` green on both backends (`v2`); on tiles `areas edges generate mcp loras boxes lint types` (`v2t`) and `editor` (`v2e2`, after its step `one_ctrl_z_takes_a_landed_result_back` ran its second generate on the same box `as` "layer": with the default it joined as a variant and its step's label is the history entry's name, not the row's). Not run: the canvas backend's `editor`, the exe.
+**C, 2026-12-17 (branch `variants`), the count.** In the app's host only (`host_variants.js`): `countOf` (1-8),
+`countApplies` (not an upscaler, the pass, a text-to-image graph), `runCount` (`opts.count`, else `genSettings.count`,
+which rides in `gen`: no format row, no `GEN_DEFAULTS` field, an absent or bad value reads 1; Generate new's fresh canvas,
+`_newBoxes`, makes one), `generateCount`. `host.queueGenerate` is now the count's door: a count of 1 goes to
+`queueGenerateOne` (V2's body, renamed). **Decided unattended:** (1) the seeds: run 1 takes the seed field's (rolled as
+the click always rolls it), then a random one per run while *random* is on, else seed + 1, + 2 ... (a fixed seed would
+make n equal results; this way a set can be made again); (2) **API runs need no reservation**: they go one after another,
+each landed before the next is sent, so run 2's rule at the click finds run 1's layer on the box as its target (the
+reservation stays for the local runs out at once, as V2 built it); (3) the runs stop before run k when Cancel came
+(`cancelRuns` sets `editor._countRun.cancelled`; the run in flight is cancelled as always), the tab closed, the recipe
+changed, or **the area's box changed** (`variantBox` compared, so a selection changed during an API run does not send the
+rest elsewhere); a failure or refusal of run 1 throws as a single run's; after it, the landed runs stay and the status line
+says "1 of 3 runs landed; Cancel came, so the other 2 were not sent"; (4) **no cost line**: no recipe shows one beside
+Generate (the field's tooltip says an API provider charges each run; Each area's question counts areas × count runs); (5)
+`extend_canvas generate` and Generate new go with one run; the Canvas tool's *Generate the new border* is "as the Generate
+button starts it" and takes the field's count; (6) the MCP `generate`'s `count` defaults to 1 and does not read the
+field (an agent gets what it asked). Status: "Run 2 of 4: Sending crop ..." for an API run (`runProvider`'s
+`opts.countRun`); "Queued 4 runs on the same area (seeds ...)" for local ones. `editor.lastCount` `{ asked, sent,
+stopped, error, seeds, promptIds }`. **Each area:** `runEachArea`'s `count` reaches each area's `generate`; on the user's
+ComfyUI an area's n prompts are queued at once and the area waits for the last one (`area.promptId`). **UI:** a field
+`× [n]` after Generate in the top bar (`buildCountField`, from `editorBuilt`; `.ipc-count` in `shell.css`), hidden while
+the recipe takes no count (`syncCountField` in `setRecipe`; the editor's `syncGenControls` calls `editor._countSync`, so
+no host member is added for the node). **MCP:** `generate` `count` (1-8), each_area per area; answers `variants: [{ id,
+index (vno, null for a layer of its own), seed }]` (always, one entry for a count of 1) and `count: { asked, sent, landed,
+stopped }`; a local count is waited for until all sent runs landed. **Tests** (`tools/variants_test.py`, gate `variants`):
+`api_count_of_three_one_set` (seeds 1000, 1001, 1002 sent and answered, one set of three with indexes 1-3, "Run 2 of 3"
+said, no reservation left; random on and as "layer" count 2: two plain layers, two seeds), `local_count_of_three_one_set`
+(the field set to 3 and a plain click: three prompts, three seeds in the states, one set of three, the field hidden for an
+upscaler), `cancel_after_the_first` (slow loopback, count 3, cancel_run while run 2 is out: one plain layer, two runs
+entered, none after, the document free).
+**V3, 2026-12-17 (branch `variants`), the row and its operations.** **The row** (`renderLayers`): a set's hidden members
+are no rows; the shown member's row carries `◀ k/n ▶` after its name (`VariantsPart.buildVariantControl`, `.ipc-variants`
+in `inpaint_style.js`; the count's tooltip lists each variant's number, mode, seed and prompt start, and names the keys),
+no kind switch and no Role select (a set never becomes a reference). `selectedLayers` and the Shift range of
+`clickLayerRow` take rows only. **The keys** Alt+, / Alt+. (`stepVariant`, the previous / next of the active row) in
+`onKey` by `e.code` (`Comma` / `Period`, as Alt+J: Option+, types a character on a Mac), not with Ctrl (Windows' AltGr is
+Ctrl+Alt) nor Shift, before the line where Alt keys leave the handler, so the plugins' keys (single keys, never Alt) and
+the Boxes tool never see them; `installShortcutTitles` writes Option in the titles on a Mac. **The switch** is V1's
+`showVariant` (the merged step, ended by an undo, a redo or any other step: tested). **The operations of §6.3:**
+delete (`removeLayer`, `removeLayers`: a row takes its members, `withVariantMembers`; a hidden member's id in
+`removeLayers`' list is ignored; the words "deleted with its 3 variants" / "with 2 hidden variants"); merge down of a
+set's row into the layer under the block (`variantSpan`), into the base when the block is at the bottom, its hidden
+members dropped and said; merge down of the layer above a set goes into the shown member and the set keeps its others;
+merge selected drops the rows' hidden members (`hiddenMembersOf`) and says how many; duplicate as V1 made it; the moves:
+`stepLayer` moves a set's block as one and steps past another set's block whole (both ways), `dropInLayers` drags the
+block and a drop below a set's row lands under its whole block (no step that the normalization would undo),
+`groupLayersNow` takes a row's members with it (a group of every layer of a group stays "whole"), to top / bottom by the
+normalization; the eye and lock of the row; `showAllLayers` skips hidden members; `unsolo` gives a set's shown member
+the eye when any of its members was visible before the solo (a switch during the solo hands the eye to a member that
+was hidden then); `setLayerClip`'s bottom check counts the block; `setLayerRole` refuses a set ("Split into layers
+first") and answers false. **The menu** of a set's row: *Keep this variant*, *Discard this variant*, *Split into layers*;
+two or more result rows (role none) selected: *Join n layers as variants*. *Compare variants* is V4's. **The history
+panel:** a member's entry reads "variant k of n" (", shown" on the shown one; `ipc-hvmark`), its thumbnail click shows that
+variant (`showHistoryVariant`; the active row follows), *Solo* on a hidden member switches first and then hides the other
+result rows (no hidden member made visible), *Discard* on a member's entry discards that variant
+(`discardVariant(row, member)`); a discarded one shows Restore as before (a plain layer). **Export:** `exportLayerStack`
+and `exportLayerSources` skip hidden members (not counted as skipped), so a PSD or ORA holds the row once, the variant
+shown, where it shows. The landing's status line adds "Alt+, / Alt+. step through them." (V2 left that hint to V3).
+**Decided unattended:** the keys by the physical key; a hidden member's id given to `removeLayers` is ignored rather
+than taking its set (V5 refuses hidden ids by name); *Compare variants* left to V4 with the rest of Compare; flatten,
+copy / paste, ungroup and *Match edges* need no change (they work on rows or on everything, as §6.3 says) and got no step
+of their own. **Tests:** `tools/variants_row_test.py` (the gate `variants` runs it third): `one_row_with_k_of_n`,
+`switch_keys_and_merged_undo` (◀ on the row, Alt+, / Alt+. with the wrap, five switches one step, the shared fields,
+Ctrl+Alt+. and a plain layer do nothing, the undo back to variant 3, a switch after an undo, after a redo, after another
+step each a new step, locked refused), `delete_menu_and_duplicate`, `merge_down_and_selected` (the pixels that went in),
+`moves_and_groups` (the stack order after each move), `eye_solo_lock_clip_role`, `history_marks_click_and_discard`,
+`layered_export_shows_the_row` (PSD from the band writer and the canvas writers, ORA, read back with `readPsd` /
+`readOra`: Background, Under, the set once, its pixels the shown variant's green). Mutant: both export skips removed,
+against fresh instances on both backends (`v3mut`): the step went red on each ("Background|Under|R3|R3|The set").
+**V4, 2026-12-17 (branch `variants`), Compare.** **The state** (`inpaint_ed_view.js`, the Compare block): `this.compare`
+is `{ mode: "results", a, b, split }` or `{ mode: "layer", id, split }`; `compareOn()` says whether one is drawn (two
+sides, or a layer). `compareSide(side)` is the one place a side's pass fields come from (`{ show, hide, local }`: results
+draw the side's layer and hide every other result, or with both sides members of one set, `local`, only the set's other
+members; layer mode leaves `id` out of side A), and `withCompareSide(side, fn)` sets `compareShow` / `compareHide` /
+`compareLocal` for one synchronous pass, bumps the composite version before and after (`uploaded.baseHash = null`, as the
+old two passes did: each side's caches are its own, the colour-match statistics of a layer above the compared one
+included) and puts the fields back. `drawSceneImage` draws each side through it. **Entry points:** the History header's
+button (`toggleCompare`: ends a results Compare, else starts one, ending a without / with; with a set's row active
+`compareVariants`, the variant before the shown one, `vno` - 1 wrapping, as A and the shown one as B; else the two newest
+result **rows**); history thumbnails' Ctrl / Shift+click (`setCompare`, over rows for the other side's default, turning a
+layer Compare into a results one); a view-bar button beside the peek (`compareLayerBtn`, icon `comparelayer`,
+`toggleCompareLayer`: the active layer); the layer menu's *Compare without this layer* (not on a multi-selection; a
+reference has no row there) and, on a set's row, *Compare variants*. `compareLayer` refuses a reference or a control
+layer ("not part of the picture"), takes a set's row as its shown member, and starts on a hidden layer with "X is hidden:
+both sides are the same". **One at a time:** `startCompare` replaces either; the divider's place is kept
+(`_compareSplit`, saved by `endCompare`, taken by the next start); Esc and the MCP `compare` command's `enabled: false`
+call `endCompare` (before, the command's off would have started a results Compare from a layer one); the two load paths
+of `inpaint_ed_histpanel.js` end it quietly. **B follows:** `showVariant` asks `compareStepTarget` for a step (a step
+that would land on A's variant while two of its set are compared steps once more, when the set has more than two) and
+calls `compareFollow` after the switch (B takes the shown member; a without / with of the set's row follows the shown
+member too). **The peek wins:** the divider and labels are not drawn and the divider cannot be dragged while
+`peekBase` is on; the Compare is back when the peek ends. **Labels** (`compareLabels`): "A · Result 1, variant 2" (the
+row's name, `compareName`) and "Without · X" / "With · X". A side's layer gone (a delete, a discard) ends the Compare at
+the next frame (`compareGone`), its word after the operation's own status line (a microtask). **`snapTargets`**
+(`inpaint_ed_geometry.js`): a results Compare counts the two sides and no other result, or for a local pair none of the
+set's other members and every other layer by its eye; a without / with counts every shown layer (its right side);
+while the peek is on, the eyes. **Decided unattended:** Q16 had no recommendation written in §10, so **no hold key**: the
+button and the menu only (the peek's `\` stays the one held key; a held key can come with item 83's table); the
+without / with button sits in the view bar, not in the History header; the menu's entry is hidden for a multi-selection;
+a step skips A's variant (the plan's "B steps through the others"), an explicit pick (a history thumbnail) does not.
+Not built: MCP `compare`'s new parameters and answer (V5). **Tests:** `tools/variants_compare_test.py` (the gate
+`variants` runs it fourth): `results_two_variants_keep_the_other_area` (a set of three and another area's result; each
+side read through `withCompareSide` equals the picture with that variant shown, byte for byte, the other result on side
+A; the screen's pixels left and right of the divider), `b_follows_the_switch` (Alt+. / Alt+, with A held and A's variant
+skipped, the row's ◀, a mixed pair's side A the other result alone), `without_with_a_filter_layer` and
+`without_with_an_image_layer_with_match` (a blur filter, then an `image` layer with its colour match, each under a
+colour-matched layer: side A equals the picture with the layer hidden, side B the picture, read in both orders after
+the screen drew), `refusals_words_esc_peek_and_menus`, `snap_targets_follow_the_compare`. One mutant (the version bumps
+of `withCompareSide` removed): `without_with_an_image_layer_with_match` went red (side B took side A's statistics,
+93,600 bytes off). **Gates** (`v4`, both backends): `variants editor relight` green; on tiles `mcp` green and
+`commands` red at `refs_over_cap` ("Result 9 is a new layer: the layer it was to be a variant of is gone", a note the
+step does not expect), the same on `c545cadd` before V4: a V2 / C landing left for the main loop (V5 or V6); `lint`
+0 errors, `types` ok.
+**The fix of `refs_over_cap`, 2026-12-17 (`a166bf6c`).** The landing logic, not the step: a local run of an earlier
+`commands` step whose prompt never ended (the gate's stubbed queue; in use a prompt ComfyUI lost, a restart) kept the
+box's reservation open (`out` 1), so a later API run on the same box took the same reservation, its landing was recorded
+as the reservation's layer, the step removed that layer, and the next run on the box was "expected" to join it and said
+"the layer it was to be a variant of is gone" for a layer nobody had asked about. **Decided unattended:** a recorded layer
+that is gone is no target: `landAsVariant` lands the run as the box's first again, silently, and records it in the gone
+layer's place (`VariantReservations.record(id, layer, replace)`); a set or a plain layer the click named (`v.set`,
+`v.of`) that went during the run keeps its word. A reservation that outlives its runs is otherwise harmless (its key is
+the box, its target the recorded layer, which the rule at the click would find anyway); it is not expired. Step
+`first_landing_deleted_the_rest_start_again` (`tools/variants_test.py`: three queued local runs, the first's layer
+deleted before the second lands: the second a plain layer with no word, the third joins it, no reservation left), red
+with the old lookup.
+**V5, 2026-12-17 (branch `variants`), MCP.** **Rows:** `commands_util.js` `rowsOf(ed)` (the editor's `rowLayers`) for
+`list_layers`, `status` (`layers`, `results` counts result rows), `list_documents`' `layers` count, `merge_down`'s and
+`move_layer`'s answers, `remove_layer`'s count, and the plugin API's `layers()` (`renderer/plugins.js`). `layerSummary`
+adds `variants` (`variantInfo`: `{ set, shown, count, items: [{ id, index, shown, seed, mode, prompt }] }`) to a member
+and `variant_hidden: true` to a hidden one. **`findLayer`** takes `{ hidden }`: names and parts of names over rows only;
+a hidden member's id is refused with "layer L... is variant 1 of 3 of R3 and not shown: set_variant shows it" unless
+`hidden` (set_variant, edit_variants, compare, the plugin API's `layer()` / `rawLayer()`). **`set_variant`** `{ layer,
+index | step }` (`showVariant`; a hidden id alone shows it; neither on a shown one is refused; the merged undo step is
+V1's) answers the shown member's summary, `variant` and `status`. **`edit_variants`** `{ layer, action, index, layers }`
+(destructive): remove (`discardVariant` with the shown member, `index`'s or the hidden id's), keep and split (the shown
+one only: an `index` or a hidden id is refused with "works on the shown variant: set_variant shows another first", so
+each stays one undo step), join (`layer` and `layers`, two or more result rows, `joinAsVariants`); a locked row and a
+layer that is not a result are refused by name; answers the row afterwards (`layer`, `variant`), the row count and the
+status. **`remove_layer`** says in its description that a set goes with its variants and answers `variants_removed`.
+**`generate`:** V2 / C's answer stood (`landed_as`, `variant`, `variants`, `count`); `each_area`'s `layers` entries now
+carry `landed_as` and `variant` (`variantOf`). **`compare`** `{ enabled, a, b, layer, split }`: `a` / `b` result layers
+or variants (a hidden id allowed; with a results Compare on, one side alone replaces that side; both missing refused, the
+same layer refused, a layer that is not a result refused), `layer` the without / with (`compareLayer`, a hidden id takes
+its row), `split` 0.05-0.95 (kept in `_compareSplit` when none is on), `enabled` false ends either, true starts the
+History button's Compare, left out toggles; answers `{ compare, mode, a, b, layer, split, labels, status }`.
+**The assistant:** `index.js` `findLayer` keeps a hidden variant's id that a row's `variants.items` lists (the command
+decides); `policy.js` `layerOf` maps such an id to its row; `set_variant` AUTO; `edit_variants` split AUTO, remove /
+keep AUTO only when the chat made every variant that goes, join only when it made every layer joined, else ASK;
+`remove_layer` of a set AUTO only when the chat made every variant ("removes a layer you made, with all its variants").
+`compare` stays a read (AUTO). `docs/ASSISTANT.md` says so. **Counts:** 137 tools (117 core, 20 from the plugins):
+`docs/COMMANDS.md` regenerated (`commands_doc`, which also took the earlier unrecorded changes of `generate`, the
+provider and LoRA family lists), README, `docs/MCP.md`; the `.mcpb` manifest takes its tools from `COMMANDS.md`.
+**Decided unattended:** keep / split take no index (one undo step each, as §7 says); `list_documents` counts rows;
+set_variant runs unasked (it loses nothing), as does split. **Tests:** `tools/variants_mcp_test.py` (the gate `variants`
+runs it fifth): `rows_in_list_layers_status_and_plugins`, `hidden_variant_refused_by_name_and_id`,
+`set_variant_index_step_and_id`, `edit_variants_remove_keep_split_join`, `remove_layer_takes_the_set`,
+`compare_both_modes`; `each_area_twice` checks the answer's `landed_as` / `variant`; `tools/assistant_test.js`
+`variants_policy_rows` (17 rows) and `a_hidden_variant_id_resolves_to_itself`. **Gates** (`v5t`, tiles, `--offline`): `mcp commands assistant mcpb variants lint
+types` green (`commands` green again since the fix: `v5fix`); `lint` 0 errors (its 26 warnings are older). Not run: the
+canvas backend (no pixel path changed), the exe.
+**V6, 2026-12-17 (branch `variants`), the docs, the 15k look, the review.** **Docs** (`978eea31`): `docs/MANUAL.md` the
+chapters *Variants of a result* (slug `variants`: the landing, *Same area again*, Shift+Generate / Ctrl+Shift+Enter, the
+Count, the row and its keys, the shared and own fields, the row menu, the operations on the row, the history marks,
+exports, memory, agents) and *Compare* (slug `compare`, both modes; there was no Compare text before), first-edit's
+"Generate again" line, the shortcuts chapter (Alt+, / Alt+., Escape ends a Compare, Ctrl+Shift+Enter;
+`tools/manual_test.js` PASS; `manual_sync.js` not run, the release does it); README's line under the colour match;
+`docs/TESTING.md` the gate's five files; `docs/DOCUMENTS.md` the history's `sel`; CLAUDE.md's gate list (`minimax
+compatimage commands_doc node` were missing). **The 15k look** (`docs/measurements/variants_2026-12-17/`, a dev
+instance on 9571, eight 3,000 x 3,000 variants joined over a 15,000 px base): on tiles the eight layers cost 320 MB of
+arena (288 MB of pixels), the set and 16 switches nothing more; a switch 6 ms, its frame 22 ms at fit and at 1:1 (a
+plain redraw after a change of the layer 28-29 ms), one undo step for the switches; on canvases 1:1 the frame 281 ms,
+below the 332 ms any redraw of that view costs there, the switch call itself 51 ms at 1:1 (not looked into: the canvas
+backend is the escape hatch). **The review** (three reviewer agents, each on its own files: the compositor and the
+walks; the landing, count and reservations; the row, the operations, Compare and MCP; every finding checked against
+the code, `d3a44360`): (1) **two areas with one crop box joined** (the crop grows a small selection to the model's
+least size and clamps it to the picture, so two blemishes near a corner share a box, and the second hid the first):
+the history entry keeps the selection's bounds (`sel`, written at the landing from the plan's `sel`, saved with the
+history, moved by `mapExtras`' rectangle maps, dropped by a straighten), `variantTarget` joins only when the selections
+overlap by half of the smaller (`sameArea`; an entry without `sel` lets the box decide alone, as before), and the
+reservation's key holds the selection (Each area's areas with one crop are two sets now); (2) **the tiles program's
+filter steps ran without `omit`**: a filter with whole-picture statistics (Normalise, Haze, Dehaze, Relight) above a
+set normalised the variant's crop with the old variant in it; `holdStack` keeps `omit` on the held stack and the band
+loop holds it in `_omit` around `bandFilter` (the editor step's new Normalise filter; the mutant without the hold red,
+`readBoxBytes` 240,000 bytes off); (3) **the assistant's `merge_down` of a set's row was AUTO** when the chat owned the
+row and the layer below, though merge down drops the hidden variants, the user's included: AUTO only when the chat made
+every one; a counted `generate` now names every landed variant as the chat's (`withVariantIds`, `idsNamedBy`), so its
+own sets no longer ask; (4) **a landing cancelled a transform of its target not applied yet**: it is a layer of its own
+then, with "X was being transformed"; (5) a discard of the active shown variant left no active layer (the check ran
+after `dropVariantRefs` had cleared it); (6) Compare did not follow a variant that landed (`compareFollow` from
+`landAsVariant`), and in a set of two a step put A's variant on both sides (the sides change places); (7) a hidden
+member kept its own opacity and blend mode, so a Compare side drew it unlike the row: `normalizeVariants` hands the
+row's on (rule 4 grows); (8) a layer clipped to a set vanished on a Compare side drawing a hidden member: `clipBaseOf`
+takes the side's member as the base while `compareShow` is a member of the base's set (all walks ask it); (9) a second
+click (Ctrl+Enter, an agent) while a local count was still sending took its seeds and its Cancel: refused while
+`_countRun` is on; with a fixed seed the field goes back to the count's first after it (it was left at run n's, so the
+next click paid for a duplicate); (10) a reservation's recorded layer locked or no longer a result since is not left out
+of the next run's crop; a plain target that an earlier landing of the click made a set resolves to its row (its match
+was copied from a hidden member); `move_layer`'s `index` counts rows. **Decided unattended:** "the same area" is the
+crop box and an overlap of half of the smaller selection (Q1 had said the box alone; the review's case is ordinary
+retouching); a fixed seed restores the count's first. **Not fixed** (left as they are): a stroke held on the target
+when a variant lands ends in the now-hidden member (nothing lost; a switch shows it); a reservation whose prompt
+ComfyUI lost is never expired (harmless since `a166bf6c`); `normalizeVariants` electing a shown member that failed to
+load leaves the row hidden (nothing lost). **Tests:** `variants_test.js` (62 checks: `sameArea`, the target with `sel`,
+two reservations, normalize's opacity / blend), `variants_row_test.py` `review_discard_landing_and_compare_follow`, the
+editor step `a_pass_without_a_layer_equals_the_picture_with_it_hidden` with a Normalise filter, `assistant_test.js`
+three `merge_down` rows and `a_counted_generate_names_every_variant`. **Gates** (`v6`, both backends, sequential, never
+sharded, `--offline`): `lint types variants editor document docux groups clip layered export composite pixels generate
+areas mcp commands` all green on tiles (`v6-tiles`, `v6-tiles-serial`); on canvases everything green but `editor`, whose
+omit step failed in its Compare part: the step's new Normalise filter (added for fix 2) answered that part, which sets
+`compareShow` by hand without `withCompareSide`'s version bumps, from the pass before (a test artifact; a real Compare
+bumps); the filter is removed before that part, the step green on both backends (`v6c1`, `v6t1`), then the whole
+`editor` gate on canvases again, green, 154 of 154 steps (`v6-canvas-editor`). Not run: the exe (the release does it).
+**Item 60 is built: merge `variants` into `main` with 0.1.65.**
+

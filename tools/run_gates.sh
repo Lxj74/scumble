@@ -14,7 +14,7 @@
 #
 # A gate is a tools/ script name without .py (editor, composite, pixels, shape, brush, commands,
 # film, relight, glb, ailabel, size, transparent, generate, log, llm, toapis, openrouter, ark, comfyrouter, oxen, magnific, recipes, loras, assistant, mcp, smoke,
-# node, blendmodes, perf:<args>, pxjobs:<args>, pxprobe:<args>; mcpb is tools/mcpb_test.js minimax is tools/minimax_test.js and tools/minimax_llm_test.js, compatimage is tools/compatimage_test.js (the OpenAI-compatible image endpoint, issue #16), wrap is tools/wrap_test.js, meshwarp is tools/meshwarp_test.js, shadow is tools/shadow_test.js and mainunit five tests of electron/main in plain Node).
+# node, blendmodes, perf:<args>, pxjobs:<args>, pxprobe:<args>; mcpb is tools/mcpb_test.js minimax is tools/minimax_test.js and tools/minimax_llm_test.js, compatimage is tools/compatimage_test.js (the OpenAI-compatible image endpoint, issue #16), wrap is tools/wrap_test.js, meshwarp is tools/meshwarp_test.js, variants is tools/variants_test.js (item 60's pure rules) then tools/variants_test.py (V2: landing as a variant, against the instance) and tools/variants_row_test.py (V3: the row and its operations) and tools/variants_compare_test.py (V4: Compare) and tools/variants_mcp_test.py (V5: the commands), shadow is tools/shadow_test.js and mainunit five tests of electron/main in plain Node).
 # Gate "toapis" (tools/toapis_test.py) runs tools/toapis_test.js in plain Node first, then the app against
 # tools/toapis_mock.py; it needs no ToAPIs key and refuses a profile that holds one. Gate "openrouter"
 # (tools/openrouter_test.py) does the same with tools/openrouter_test.js and tools/openrouter_mock.py, and gate
@@ -156,6 +156,7 @@ for g in "$@"; do
     wrap) timeout 120 node tools/wrap_test.js > "$OUT/wrap.log" 2>&1; rc=$? ;;
     # the distort / warp bake by backward mapping (item 73): every pixel once, the rim, the levels; plain Node
     meshwarp) timeout 120 node tools/meshwarp_test.js > "$OUT/meshwarp.log" 2>&1; rc=$? ;;
+    variants) { timeout 120 node tools/variants_test.js && $T python tools/variants_test.py && $T python tools/variants_row_test.py && $T python tools/variants_compare_test.py && $T python tools/variants_mcp_test.py; } > "$OUT/variants.log" 2>&1; rc=$? ;;
     shadow) timeout 120 node tools/shadow_test.js > "$OUT/shadow.log" 2>&1; rc=$? ;;
     # the main process's small parts in plain Node (item 73's nice ones): the ONNX sessions' release during a run, the
     # prompt templates' Remove, the brush tips' store, the settings after a store that could not be read, curl's switch

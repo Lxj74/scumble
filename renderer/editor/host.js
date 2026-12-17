@@ -31,6 +31,7 @@ import { HostDocumentsPart } from "./host_documents.js";
 import { HostHelpersPart } from "./host_helpers.js";
 import { HostVlmPart } from "./host_vlm.js";
 import { HostHelperWatchPart } from "./host_helperwatch.js";
+import { HostVariantsPart } from "./host_variants.js";
 
 // ---- the contract ------------------------------------------------------------------------
 //
@@ -163,6 +164,7 @@ export const host = {
     ...HostHelpersPart,
     ...HostVlmPart,
     ...HostHelperWatchPart,
+    ...HostVariantsPart,
 };
 bindUtil(host);
 
@@ -265,6 +267,12 @@ function localRunEnded(detail) {
     const id = detail && detail.prompt_id;
     if (id != null) host._kleinRuns.delete(String(id));
     for (const ed of host.editors()) if (ed._localRuns) { if (id) ed._localRuns.delete(id); else ed._localRuns.clear(); }
+    // a prompt that ended with no result come (its sent texts still kept: `executed` takes them): its place as a variant
+    // is let go of (item 60 V2); one whose result came lets go of it as it lands (addResults)
+    if (id != null) for (const ed of host.editors()) {
+        const sent = ed._sentTexts && ed._sentTexts.get(id);
+        if (sent && sent.variant) host.variantSettle(ed, sent.variant);
+    }
 }
 
 /** Whether the prompt was a closed tab's (removeEditor); its end forgets it. */

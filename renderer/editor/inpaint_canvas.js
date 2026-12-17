@@ -71,6 +71,7 @@ import { ViewPart } from "./inpaint_ed_view.js";
 import { RefsPart } from "./inpaint_ed_refs.js";
 import { ShadowPart } from "./inpaint_ed_shadow.js";
 import { ScopePart } from "./inpaint_ed_scope.js";
+import { VariantsPart } from "./inpaint_ed_variants.js";
 
 // ---------------------------------------------------------------------------
 // the editor
@@ -314,7 +315,7 @@ class InpaintEditor {
                 else if (this.tool === "canvas" && this.framePending()) { this.resetFrame(); this.setStatus("Canvas frame reset."); }
                 else if (this.flyout) this.closeFlyout();
                 else if (this.textEdit) this.endTextEdit(false);
-                else if (this.compare) { this.compare = null; if (this.compareBtn) this.compareBtn.classList.remove("ipc-on"); this.draw(); this.setStatus("Compare ended."); }
+                else if (this.compare) this.endCompare();
                 else if (this.tool === "lights" && this.isRelightActive()) {
                     const l = this.activeLayer();
                     if (l && l._selectedLightId) {
@@ -1093,6 +1094,10 @@ class InpaintEditor {
 
     syncGenControls() {
         this.syncBoxesRow();
+        // the app's Same area again (item 60 V2): a variant of its layer, or a new layer
+        if (this._variantsSelect) this._variantsSelect.value = this.genSettings.variants === "off" ? "off" : "auto";
+        // the app's Count beside Generate (item 60 C)
+        if (this._countSync) this._countSync();
         if (!this.modeSel) return;
         const local = this.genSettings.mode === "local";
         // the app adds a third mode, cloud (Comfy Cloud recipes); a mode the select lacks shows as api
@@ -1290,7 +1295,9 @@ class InpaintEditor {
     /**
      * Generate with the host's recipe. `opts` (the app's Each area, eacharea.js; the button and Ctrl+Enter pass none):
      * `refs` a reference snapshot to send instead of the one of now, `area` one area of the selection to run on instead of
-     * the selection itself (the host reads it in place of `this.sel`; the document's selection is never touched).
+     * the selection itself (the host reads it in place of `this.sel`; the document's selection is never touched). `as`
+     * (the app's variants, item 60 V2): "layer" (Shift+Generate, Ctrl+Shift+Enter) lands the result as a layer of its
+     * own whatever the document's setting; "variant" (the agent's) as a variant of the active result layer.
      */
     async generate(opts = {}) {
         this.lastRunError = null;
@@ -1330,7 +1337,11 @@ class InpaintEditor {
             // the app's caption model (Florence-2) in VRAM: its process let go, nothing asked of ComfyUI
             else if (this.genSettings.mode === "local" && (this.vlmUsed || host.vlmLoaded)) { this.vlmUsed = false; try { await host.freeHelpers(); } catch (err) { console.warn(err); } }
             this.setStatus(wired ? `Queueing (${this.genSettings.mode}, seed ${this.genSettings.seed}, result from ${name}) ...` : `Queueing, but nothing is wired into "result" or "result_local": the result will not come back into the canvas.`);
-            await host.queueGenerate(this, area ? { refs, area } : { refs });
+            const as = opts && (opts.as === "layer" || opts.as === "variant") ? opts.as : null;
+            // `count` (the app's Count beside Generate, item 60 C): the agent's or Each area's; without it the app's host
+            // reads the document's own (the node's host makes one run)
+            const count = opts && opts.count != null ? { count: opts.count } : {};
+            await host.queueGenerate(this, { refs, ...(area ? { area } : {}), ...(as ? { as } : {}), ...count });
         } catch (err) {
             console.error(err);
             // kept for the app's generate command, which throws it at once; also returned, so a caller gets its own run's
@@ -1653,7 +1664,7 @@ Object.defineProperties(InpaintEditor.prototype, {
     _relightMarches: { get() { return this.relightState.marches; }, configurable: true },
 });
 
-installParts(InpaintEditor, [PanelsPart, LayersPart, HistoryPanelPart, TextPart, TipsPart, HealPart, LiquifyPart, ShapePart, SelectPart, StackPart, SegmentPart, MasksPart, GeometryPart, PointerPart, DepthPart, FiltersPart, HistoryPart, PersistPart, ExportPart, OpenPart, StrokesPart, DisplayPart, CompositePart, MatchPart, DrawPart, RelightPart, ChromePart, ViewPart, RefsPart, ShadowPart, ScopePart]);
+installParts(InpaintEditor, [PanelsPart, LayersPart, HistoryPanelPart, TextPart, TipsPart, HealPart, LiquifyPart, ShapePart, SelectPart, StackPart, SegmentPart, MasksPart, GeometryPart, PointerPart, DepthPart, FiltersPart, HistoryPart, PersistPart, ExportPart, OpenPart, StrokesPart, DisplayPart, CompositePart, MatchPart, DrawPart, RelightPart, ChromePart, ViewPart, RefsPart, ShadowPart, ScopePart, VariantsPart]);
 bindDisplay(InpaintEditor);
 bindComposite(InpaintEditor);
 bindExport(InpaintEditor);

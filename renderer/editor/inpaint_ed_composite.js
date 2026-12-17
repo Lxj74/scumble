@@ -9,6 +9,7 @@ import { failKind } from "./inpaint_status.js";
 import { cpuDab, makeCanvas } from "./inpaint_consts.js";
 import { drawMesh } from "./inpaint_mesh.js";
 import { NO_PROGRAM } from "./inpaint_load.js";
+import { normalizeVariants } from "./variants.js";
 
 let InpaintEditor = null;
 
@@ -16,10 +17,10 @@ export class CompositePart {
     /** The visible composite at image resolution, cached: eyedropper, clone, bucket and wand read it. */
     compositeCanvas(opts = {}) {
         const key = JSON.stringify(opts);
-        const c = this.flatCache;
-        if (c && c.version === this.compositeVersion && c.key === key) return c.canvas;
+        const c = this.flatCache, version = this.cacheVersion(this.omitOf(opts));
+        if (c && c.version === version && c.key === key) return c.canvas;
         const canvas = this.flattenToCanvas(opts);
-        this.flatCache = { version: this.compositeVersion, key, canvas };
+        this.flatCache = { version, key, canvas };
         return canvas;
     }
 
@@ -27,7 +28,7 @@ export class CompositePart {
         if (!this.base) return;
         const skipFilters = !!opts.skipFilters;
         const below = opts.baseOnly ? [] : opts.upTo == null ? this.layers : this.layers.slice(0, Math.max(0, opts.upTo));
-        const hasFilters = !opts.controlOnly && below.some((l) => this.shown(l) && ((!skipFilters && l.kind === "filter") || this.matchActive(l)));
+        const hasFilters = !opts.controlOnly && below.some((l) => this.passShows(l, opts) && ((!skipFilters && l.kind === "filter") || this.matchActive(l)));
         // In a region pass the target canvas is already the filter input: no full-size copy.
         if (this.viewPass || !hasFilters) { this.drawLayersInto(ctx, opts); return; }
         // Filters need the composite below them at image resolution: build it offscreen first.
@@ -44,7 +45,7 @@ export class CompositePart {
     }
 
     /** `upTo`: the composite of the layers below that index only (C6 c1: what a filter layer there takes as its input); `baseOnly`: the base alone (C6 c2f: the peek). */
-    drawLayersInto(ctx, { forRun = false, controlOnly = false, upTo = null, baseOnly = false, skipFilters = false } = {}) {
+    drawLayersInto(ctx, { forRun = false, controlOnly = false, upTo = null, baseOnly = false, skipFilters = false, omit = null } = {}) {
         const skip = skipFilters;
         if (controlOnly) {
             ctx.fillStyle = "#000";
@@ -67,11 +68,14 @@ export class CompositePart {
         let cov = null;
         const coverage = (b) => { if (!cov || cov.base !== b) cov = { base: b, canvas: this.clipCoverage(ctx, b) }; return cov.canvas; };
         this._walkDepth = (this._walkDepth || 0) + 1;
+        // the layers this pass leaves out (a variant's run, PLAN_VARIANTS §5.1): held for the walk, so the filter inputs and
+        // colour matches it reads below a layer (nested passes) leave them out too, and the caches they fill are its own
+        const omitBefore = this._omit;
+        if (omit && omit.length) this._omit = omit;
         try {
             for (let i = 0; i < end; i++) {
                 const layer = this.layers[i];
-                if (this.compareShow && layer.kind === "result" && layer.id !== this.compareShow) continue;
-                if ((!this.shown(layer) && !(this.compareShow && layer.id === this.compareShow)) || !layer.px) continue;
+                if (!this.passShows(layer) || !layer.px) continue;
                 const cb = controlOnly ? null : this.clipBaseOf(layer, i);
                 if (cb && !drawn.has(cb)) continue;
                 if (skip && layer.clip) {
@@ -95,6 +99,7 @@ export class CompositePart {
             chain = this.flushFilterChain(ctx, chain);
         } finally {
             this._walkDepth--;
+            this._omit = omitBefore;
         }
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = "source-over";
@@ -126,7 +131,14 @@ export class CompositePart {
      */
     clipBaseOf(layer, i = this.layers.indexOf(layer)) {
         const b = this.clipTargetOf(layer, i);
-        return b && b.kind === "filter" ? null : b;
+        if (b && b.kind === "filter") return null;
+        // a layer clipped to a set clips to the row, so to every variant: a Compare side that draws another member of the
+        // set than the shown one (item 60 V4) is its base on that side (V6's review)
+        if (b && b.vset && this.compareShow && this.compareShow !== b.id) {
+            const cs = this.layers.find((l) => l.id === this.compareShow);
+            if (cs && cs.vset === b.vset) return cs;
+        }
+        return b;
     }
 
     // ---- groups as folders (PLAN_0_1_31 §6 step 5) ------------------------------------------------------------------
@@ -158,6 +170,41 @@ export class CompositePart {
         if (!l.group) return true;
         for (const g of this.groupsOf(l.group)) if (!g.visible) return false;
         return true;
+    }
+
+    /**
+     * Whether a pass draws this layer (PLAN_VARIANTS §5.1): the one rule every walk of the stack asks (`drawLayersInto`,
+     * `boxReach`, `stackPlan`, `passStores`, `nextIsFilterLayer`). Its own eye and its groups' (`shown`), and on top of
+     * that: the layers the pass leaves out (`opts.omit`, an array of ids, or the walk's own `_omit`), the layer Compare's
+     * without side hides (`compareHide`), and Compare's side: with `compareShow` set, the side's layer is drawn even when
+     * hidden; every other result layer is hidden (two plain results), or with `compareLocal` (two variants of one set)
+     * only the set's other members. The caller checks `px`.
+     */
+    passShows(l, opts) {
+        const omit = this.omitOf(opts);
+        if (omit && omit.includes(l.id)) return false;
+        if (this.compareHide && l.id === this.compareHide) return false;
+        const cs = this.compareShow;
+        if (cs) {
+            if (l.id === cs) return true;
+            if (this.compareLocal) { if (l.vset && l.vset === this.compareLocal) return false; }
+            else if (l.kind === "result") return false;
+        }
+        return this.shown(l);
+    }
+
+    /** The layers a pass leaves out: `opts.omit` when it names any, else the running walk's (`_omit`), else null. */
+    omitOf(opts) {
+        const o = opts && opts.omit;
+        return o && o.length ? o : this._omit || null;
+    }
+
+    /**
+     * What the composite's caches are stamped with: `compositeVersion`, and while a pass leaves layers out their ids too,
+     * so a pass without a layer never takes an entry made with it, nor leaves one the picture with it would take.
+     */
+    cacheVersion(omit = this._omit) {
+        return omit && omit.length ? this.compositeVersion + ":" + omit.join(",") : this.compositeVersion;
     }
 
     /** Whether a layer is locked, by its own lock or by a group's. */
@@ -192,7 +239,8 @@ export class CompositePart {
      */
     normalizeGroups() {
         if (this.holdGroups > 0) return false;   // layers are still being added (a PSD opening, a state loading)
-        let changed = false;
+        // variant sets first (item 60, variants.js §4.2): their members take the shown one's group before the group rules
+        let changed = normalizeVariants(this.layers);
         if (!this.groups.length) {
             for (const l of this.layers) if (l.group) { l.group = null; changed = true; }
             if (this.activeGroupId) this.activeGroupId = null;
@@ -246,7 +294,8 @@ export class CompositePart {
      * selected (its layers).
      */
     groupLayersNow(layers = this.selectedLayers(), { name = null } = {}) {
-        const pick = this.layers.filter((l) => layers.includes(l) && !this.isReference(l));
+        // a set's row brings its hidden variants (item 60 §6.3): a group of all of them is a whole group to nest
+        const pick = this.withVariantMembers(this.layers.filter((l) => layers.includes(l) && !this.isReference(l)));
         if (!pick.length) { this.setStatus("Select the layers to group (a reference is in no group)."); return null; }
         if (this.pending) this.cancelPending();
         const picked = new Set(pick);
@@ -385,7 +434,7 @@ export class CompositePart {
         const g = what.group ? this.groupById(what.group) : null;
         const src = what.layer ? this.layers.find((l) => l.id === what.layer) : null;
         if (!g && !src) return false;
-        const block = g ? this.groupLayers(g.id) : [src];
+        const block = g ? this.groupLayers(g.id) : this.withVariantMembers([src]);   // a set's row moves its whole block (item 60)
         if (!block.length) return false;
         const tLayer = onto.layer ? this.layers.find((l) => l.id === onto.layer) : null;
         const tGroup = onto.group ? this.groupById(onto.group) : null;
@@ -395,7 +444,8 @@ export class CompositePart {
         const rest = this.layers.filter((l) => !block.includes(l));
         let at, parent;
         if (tLayer) {
-            const j = rest.indexOf(tLayer);
+            // below a set's row is below its whole block (its hidden variants lie under the row's layer)
+            const j = above ? rest.indexOf(tLayer) : Math.min(...this.withVariantMembers([tLayer]).map((l) => rest.indexOf(l)));
             at = above ? j + 1 : j;
             parent = tLayer.group || null;
         } else {
@@ -442,10 +492,20 @@ export class CompositePart {
      * when it cannot move.
      */
     stepLayer(l, dir) {
+        // a set of variants is one row (item 60 §6.3): its block moves as one, and a step past another set's block steps
+        // past all of it (a swap with a hidden member moved nothing: the normalization gathered the block back)
+        l = this.variantRow(l) || l;
+        const [lo, hi] = this.variantSpan(l);
         const i = this.layers.indexOf(l);
-        const j = i + dir;
-        const n = this.layers[j];
+        const j = dir > 0 ? hi + 1 : lo - 1;
+        const n = this.layers[j] ? this.variantRow(this.layers[j]) : undefined;
         const own = l.group ? this.groupById(l.group) : null;
+        if (n && (lo !== hi || this.variantSpan(n)[0] !== this.variantSpan(n)[1]) && (this.isReference(n) || this.isReference(l) || (n.group || null) === (l.group || null))) {
+            const mine = this.layers.splice(lo, hi - lo + 1);
+            const [nlo, nhi] = this.variantSpan(n);
+            this.layers.splice(dir > 0 ? nhi + 1 : nlo, 0, ...mine);
+            return true;
+        }
         if (!n || (own && !this.isReference(n) && !this.inGroup(n, own.id))) {
             if (!own || this.isReference(l)) return false;
             l.group = own.parent || null;   // out of its group, in place
@@ -608,7 +668,7 @@ export class CompositePart {
      */
     bandPlan(opts = { forRun: true }) {
         if (!this.tileMode || !this.base || !partsUsable() || InpaintEditor.bands === false) return null;
-        const o = { forRun: !!opts.forRun, upTo: opts.upTo == null ? null : opts.upTo };
+        const o = { forRun: !!opts.forRun, upTo: opts.upTo == null ? null : opts.upTo, omit: opts.omit || null };
         let reach = this.boxReach([0, 0, this.width, this.height], o), inexact = false;
         if (!Number.isFinite(reach)) {
             // B item 7 part 3: a colour-matched layer is the one reason left for no margin that the stack path takes (its
@@ -706,7 +766,7 @@ export class CompositePart {
      * to fall back on: null when no program can be held, and a failed band throws NO_PROGRAM to the caller.
      */
     async bandSource(opts, plan) {
-        const o = { forRun: !!opts.forRun, upTo: opts.upTo == null ? null : opts.upTo };
+        const o = { forRun: !!opts.forRun, upTo: opts.upTo == null ? null : opts.upTo, omit: opts.omit || null };
         let prog = this.huge ? null : await this.holdStack(this.stackPlan({ ...o, filters: true }), o);
         if (prog && !prog.steps) { prog.release(); prog = null; }
         const rows = prog ? this.programRows(prog, this.width) : 0;

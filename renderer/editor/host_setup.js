@@ -271,6 +271,8 @@ export const HostSetupPart = {
         for (const ed of this._editors) this.applyRecipe(ed);
         // the areas' crops follow the recipe's limits, and an upscaler takes no Each area
         for (const ed of this._editors) { try { syncAreaButton(this, ed); } catch (err) { console.warn("each area", err); } }
+        // the Count beside Generate (item 60 C): not for an upscaler, the pass or a text-to-image graph
+        for (const ed of this._editors) { try { this.syncCountField(ed); } catch (err) { console.warn("count field", err); } }
         // the plugins hear of it (a panel that says whether the recipe takes boxes): the active tab, the recipe's id
         this.emit("recipe", { editor: this.editor, recipe: recipe ? recipe.id : null });
     },

@@ -252,7 +252,7 @@ font file).
 Destructive (the call can lose something: a document, a layer, layers merged or flattened, a crop,
 a file written over without asking, the recipe or its settings, an undo or redo step):
 `close_document`, `new_canvas`, `load_image`, `generate_new`, `remove_layer`, `merge_down`,
-`flatten`, `extend_canvas`, `straighten_canvas`, `resize_image`, `save_document`, `export`, `export_layer`,
+`edit_variants`, `flatten`, `extend_canvas`, `straighten_canvas`, `resize_image`, `save_document`, `export`, `export_layer`,
 `export_mask`, `delete_snapshot`, `undo`, `redo`, `select_recipe`, `set_node_params`,
 `ailabel_add` (it replaces the label layer) and `ailabel_remove`. Everything else changes the
 document additively or in one undo step (a `copy_to_layer` cut in two) and carries neither. A plugin command that sets no flag
@@ -296,6 +296,24 @@ named as picture 2 there (3 when the Original goes too); it returns `prompt_sent
 `add_image_layer` with `role: "reference"` works in an empty tab: a white 1024 × 1024 canvas
 comes first, which `generate_new` replaces while the reference stays (`role: "none"` there is
 still refused with "no image loaded").
+
+**Variants of a result layer** (item 60, docs/PLAN_VARIANTS.md §7). A run on the same crop box as a result layer lands
+as a variant of it by default (the document's *Same area again*): one layer holds several results, one of them shown.
+`list_layers`, `status`, `list_documents`' counts and the plugin API's `layers()` list the layer panel's rows, so a
+layer with variants is one entry, the variant shown, with `variants: { set, shown, count, items: [{ id, index, shown,
+seed, mode, prompt }] }` (the prompt cut to 120 characters). Names find rows only; a hidden variant is addressed by its
+id, and only `set_variant`, `edit_variants` and `compare` take one: every other command refuses it with "layer L... is
+variant 2 of 4 of Result 1 and not shown: set_variant shows it". `generate` takes `as` (`auto`, `layer`, `variant`)
+and `count` (1-8) and answers `landed_as`, `variant: { set, index, count }` (null for a layer of its own; `notes` says why
+an auto variant fell back to a new layer) and `variants: [{ id, index, seed }]`; with `each_area` each entry of `layers`
+carries `landed_as` and `variant`. `set_variant { layer, index | step }` shows another variant (a hidden variant's id
+alone shows that one; switches in a row are one undo step). `edit_variants { layer, action }`: `remove` (the shown one,
+`index`, or the hidden one named by its id), `keep` (only the shown one), `split` (each variant a layer of its own) or
+`join` (`layers`: two or more result layers become one layer with variants), one undo step each. `remove_layer` on such a
+layer takes all its variants (`variants_removed`). `compare` takes `a` / `b` (two results, or two variants of one; with
+two results compared, one of them replaces that side), `layer` (the picture without / with it), `split` (0.05-0.95) and
+`enabled`, and answers `{ compare, mode, a, b, layer, split, labels, status }`; take a `screenshot` to see it. The
+assistant switches and splits unasked, and asks before it discards, keeps or joins variants it did not make.
 
 **`realism_pass`** (docs/PLAN_0_1_42.md, R3b / R4 / R-U). The Realism Pass (Windows only, RTX only) runs on
 the user's own ComfyUI only: Windows, an RTX 30, 40 or 50 card, the community node pack
@@ -515,8 +533,8 @@ agent sees the user's last documents.
 ## Testing
 
 `python tools/mcp_test.py [--exe dist/win-unpacked/Scumble.exe]` talks to the server with
-the Python `mcp` client: instructions, the tools with valid names and schemas (135 on
-2026-11-25: 115 core commands and 20 from the built-in plugins), `ping`
+the Python `mcp` client: instructions, the tools with valid names and schemas (137 on
+2026-12-17: 117 core commands and 20 from the built-in plugins), `ping`
 (reports the mode), `new_document`, `load_image` by path, `select_rect`, `add_filter`
 (`sample.posterize`, WebGL2 in the hidden window), `sample_mean_color`, `screenshot` as
 image content (`dist/smoke/mcp_screenshot.jpg`), `export` to a path, an error case, an

@@ -110,10 +110,12 @@ function maskFromCanvasAlpha(canvas, x0, y0, w, h) {
 }
 
 /** The box w x h at (x, y) of the full-resolution composite a run sees, as a canvas of the box. */
-function regionOf(editor, x, y, w, h) {
-    if (editor.tileMode && typeof editor.readBox === "function") return editor.readBox([x, y, x + w, y + h], { forRun: true });
+function regionOf(editor, x, y, w, h, omit = null) {
+    // `omit`: layer ids the run leaves out (the layer a variant varies, item 60 V2), V0's convention
+    const o = omit && omit.length ? { omit } : {};
+    if (editor.tileMode && typeof editor.readBox === "function") return editor.readBox([x, y, x + w, y + h], { forRun: true, ...o });
     const c = makeCanvas(w, h);
-    c.getContext("2d").drawImage(editor.flattenToCanvas({ forRun: true }), x, y, w, h, 0, 0, w, h);
+    c.getContext("2d").drawImage(editor.flattenToCanvas({ forRun: true, ...o }), x, y, w, h, 0, 0, w, h);
     return c;
 }
 
@@ -568,7 +570,7 @@ export function prepareCrop(editor, params, limits, opts = {}) {
     const p = planCrop(cropSettingsOf(editor, params, limits, opts.crop), sel);
     // E2: the crop box composited on its own (`readBox`: a region pass at full resolution, or the box cut out of the
     // whole flatten when no margin gives those pixels), never the whole image for a box of it
-    const { crop, mask, maskAlpha, references } = cropPixels(p, sel, lap("region", () => regionOf(editor, p.x0, p.y0, p.cw, p.ch)));
+    const { crop, mask, maskAlpha, references } = cropPixels(p, sel, lap("region", () => regionOf(editor, p.x0, p.y0, p.cw, p.ch, omitList(opts.omit))));
     // `refIds`: the references of the click (docs/PLAN_REFS.md C3), in their order, a hidden one included
     if (opts.references !== false) for (const l of editor.refLayersFor(opts.refIds)) references.push(editor.layerPixels(l));
     return { crop, mask, maskAlpha, references, info: p.info, sel };
@@ -703,9 +705,9 @@ export function finishPixels(info, sel, resultImage, region, laps = null) {
 }
 
 /** The box of the composite a run sees as a 2D canvas of the box (a copy: `readBox` may hand out a GL pass canvas). */
-function regionCanvas(editor, x, y, w, h) {
+function regionCanvas(editor, x, y, w, h, omit = null) {
     const region = makeCanvas(w, h);
-    region.getContext("2d").drawImage(regionOf(editor, x, y, w, h), 0, 0);
+    region.getContext("2d").drawImage(regionOf(editor, x, y, w, h, omit), 0, 0);
     return region;
 }
 
@@ -715,9 +717,15 @@ function regionCanvas(editor, x, y, w, h) {
  * model for a transparent background) keeps the answer's own alpha channel instead of
  * replacing it with the composite mask.
  */
-export function finishResult(editor, info, sel, resultImage) {
+export function finishResult(editor, info, sel, resultImage, omit = null) {
     const [x, y, w, h] = info.bbox;
-    return finishPixels(info, sel, resultImage, finishNeedsRegion(info) ? lap("region", () => regionCanvas(editor, x, y, w, h)) : null);
+    return finishPixels(info, sel, resultImage, finishNeedsRegion(info) ? lap("region", () => regionCanvas(editor, x, y, w, h, omitList(omit))) : null);
+}
+
+/** A run's `omit` as an array: given as one, or as a function asked at the read (a variant's members as they are then). */
+function omitList(omit) {
+    const o = typeof omit === "function" ? omit() : omit;
+    return Array.isArray(o) && o.length ? o : null;
 }
 
 /**
@@ -825,9 +833,10 @@ function transferable(data) {
  * The box of the composite a run sees as RGBA bytes `{ data, width, height, how }`: the editor's own reader when it has
  * one, from the stack `held` earlier when given.
  */
-async function regionBytes(editor, x, y, w, h, held = undefined) {
-    if (typeof editor.readBoxBytes === "function") return editor.readBoxBytes([x, y, x + w, y + h], { forRun: true, held });
-    const c = regionCanvas(editor, x, y, w, h);
+async function regionBytes(editor, x, y, w, h, held = undefined, omit = null) {
+    const o = omit && omit.length ? { omit } : {};
+    if (typeof editor.readBoxBytes === "function") return editor.readBoxBytes([x, y, x + w, y + h], { forRun: true, held, ...o });
+    const c = regionCanvas(editor, x, y, w, h, omit);
     return { data: c.getContext("2d").getImageData(0, 0, w, h).data, width: w, height: h, how: "canvas" };
 }
 
@@ -844,6 +853,8 @@ async function regionBytes(editor, x, y, w, h, held = undefined) {
 export async function prepareCropAsync(editor, params, limits, opts = {}) {
     const settings = cropSettingsOf(editor, params, limits, opts.crop);
     const withRefs = opts.references !== false;
+    // `opts.omit`: layer ids the crop leaves out (the layer a variant varies, item 60 V2)
+    const omit = omitList(opts.omit);
     if (STITCH_IN_WORKER && stitchWorker()) {
         // one moment, as the synchronous crop had it: the selection's window, the stack the box is composited from (its
         // clones are taken before `holdRunStack` returns) and the reference layers are read here, before any await
@@ -855,7 +866,7 @@ export async function prepareCropAsync(editor, params, limits, opts = {}) {
             let t0 = performance.now();
             const win = opts.area ? opts.area.window() : selectionWindowPixels(editor);
             lapSince(laps, "selection", t0);
-            holding = typeof editor.holdRunStack === "function" ? editor.holdRunStack({ forRun: true }) : null;
+            holding = typeof editor.holdRunStack === "function" ? editor.holdRunStack({ forRun: true, ...(omit ? { omit } : {}) }) : null;
             const refs = refLayers.map((l) => editor.layerPixels(l));
             const planned = await stitchCall("plan", { settings, sel: { data: win.img.data, width: win.img.width, height: win.img.height, ox: win.ox, oy: win.oy, fullW: win.fullW, fullH: win.fullH } }, [win.img.data.buffer]);
             addByName(laps, planned.laps);
@@ -863,7 +874,7 @@ export async function prepareCropAsync(editor, params, limits, opts = {}) {
             t0 = performance.now();   // "region": the held stack's arrival and the box composited from it
             held = holding ? await holding : null;
             const p = planned.plan;
-            const region = await regionBytes(editor, p.x0, p.y0, p.cw, p.ch, holding ? held : undefined);
+            const region = await regionBytes(editor, p.x0, p.y0, p.cw, p.ch, holding ? held : undefined, omit);
             lapSince(laps, "region", t0);
             const made = await stitchCall("crop", { plan: p, sel: planned.sel, region: { data: region.data, width: region.width, height: region.height } }, [planned.sel.data.buffer, ...transferable(region.data)]);
             addByName(laps, made.laps);
@@ -899,14 +910,16 @@ export async function prepareCropAsync(editor, params, limits, opts = {}) {
  * (prepareCropAsync's `opts.area`), whose window the fallback reads again when the mask did not come back; without one
  * the fallback refuses then, and never reads the document's selection.
  */
-export async function finishResultAsync(editor, info, selIn, bytes, mime = "image/png", area = null) {
+export async function finishResultAsync(editor, info, selIn, bytes, mime = "image/png", area = null, omit = null) {
+    // `omit`: layer ids the colour match's read leaves out, or a function asked at the read (a variant's members as they
+    // are then, item 60 V2 §5.2 step 7)
     let sel = selIn;
     const [x, y, w, h] = info.bbox;
     if (STITCH_IN_WORKER && stitchWorker()) {
         try {
             const laps = {};
             const t0 = performance.now();
-            const region = finishNeedsRegion(info) ? await regionBytes(editor, x, y, w, h) : null;
+            const region = finishNeedsRegion(info) ? await regionBytes(editor, x, y, w, h, undefined, omitList(omit)) : null;
             if (region) lapSince(laps, "region", t0);
             const answer = bytes instanceof Uint8Array ? bytes.slice() : new Uint8Array(bytes);
             // the window mask goes to the worker and comes back with the answer (no copy of a large selection here)
@@ -930,7 +943,7 @@ export async function finishResultAsync(editor, info, selIn, bytes, mime = "imag
     let t0 = performance.now();
     const img = await bytesToImage(bytes, mime);
     lapSince(laps, "decode", t0);
-    const fin = withLaps(laps, () => finishResult(editor, info, sel, img));
+    const fin = withLaps(laps, () => finishResult(editor, info, sel, img, omit));
     t0 = performance.now();
     const blob = await new Promise((resolve) => fin.patch.toBlob(resolve, "image/png"));
     lapSince(laps, "encode", t0);

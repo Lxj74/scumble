@@ -286,6 +286,13 @@ export class LayersPart {
         if (!this._solo) { this.setStatus("No solo to end."); return false; }
         const was = new Set(this._solo.visible), known = this._solo.known;
         for (const l of this.layers) if (!this.isReference(l) && known.has(l.id)) l.visible = was.has(l.id);
+        // a set's eye is its shown member's, whichever member was shown before the solo (a switch during it hands the eye
+        // on): visible when any member was, its hidden members never (item 60 §6.3)
+        for (const l of this.layers) {
+            if (!l.vset) continue;
+            if (this.isHiddenVariant(l)) l.visible = false;
+            else { const ms = this.variantMembers(l); if (ms.some((m) => known.has(m.id))) l.visible = ms.some((m) => was.has(m.id)); }
+        }
         const hid = new Set(this._solo.groups || []);
         for (const g of this.groups) if (hid.has(g.id)) g.visible = false;
         this._solo = null;
@@ -316,6 +323,8 @@ export class LayersPart {
             _relight: null, _bstats: null, _bstatsRun: null,
         };
         for (const k of LAYER_PENDING_KEYS) delete copy[k];   // an edit still in progress stays with the original
+        // a copy of a set's shown variant is a plain layer (item 60 §6.3): it would be a second shown member
+        delete copy.vset; delete copy.vno; delete copy.vshown;
         // the spread shares the pixels; the copy gets its own (the aliases are not enumerable, so they are installed again)
         if (layer.px) copy.px = layer.px.clone();
         if (layer.maskPx) copy.maskPx = layer.maskPx.clone();
@@ -353,8 +362,11 @@ export class LayersPart {
         if (!layer) { this.setStatus("Select a layer to merge down."); return; }
         if (this.isLocked(layer)) { this.setStatus(`${layer.name} is locked.`); return; }
         if (layer.kind === "filter") { this.setStatus("Filter layers cannot be merged into a layer; Flatten bakes them into the base."); return; }
-        const i = this.layers.indexOf(layer);
+        // a set's row merges its shown variant into the layer below the block; its hidden variants go (item 60 §6.3)
+        const i = this.variantSpan(layer)[0];
         const below = i > 0 ? this.layers[i - 1] : null;
+        const dropped = this.hiddenMembersOf(layer);
+        const dropWord = dropped.length ? ` (its ${dropped.length} other variant${dropped.length > 1 ? "s were" : " was"} dropped)` : "";
         if (this.pending) this.cancelPending();
         if (!below) {
             if (this.isControl(layer) || this.isReference(layer)) { this.setStatus("Control and reference layers are not part of the image, there is nothing to merge into the base."); return; }
@@ -385,12 +397,13 @@ export class LayersPart {
                 const px = this.pixels.Layer.fromCanvas(c);   // C6 (d): not the upload decoded again
                 pushed = true;
                 this.pushUndoSnapshot(before, { tracked: true, label: "Merge into base" });
-                this.layers = this.layers.filter((l) => l.id !== layer.id);   // by id: a restore makes new layer objects
+                const gone = new Set([layer.id, ...dropped.map((l) => l.id)]);
+                this.layers = this.layers.filter((l) => !gone.has(l.id));   // by id: a restore makes new layer objects
                 this.base = { ref, px };
                 this.activeLayerId = null;
                 this.uploaded = this.makeUploaded();
                 this.renderLayers(); this.renderHistory(); this.renderInfo(); this.draw(); this.drawThumb(); this.notifyChanged();
-                this.setStatus(`${layer.name} merged into the base (Ctrl+Z takes it back).`);
+                this.setStatus(`${layer.name} merged into the base${dropWord} (Ctrl+Z takes it back).`);
             } catch (err) {
                 if (!pushed) this.releaseSnapshot(before);
                 console.error(err);
@@ -402,11 +415,12 @@ export class LayersPart {
         if (below.kind === "filter") { this.setStatus("The layer below is a filter layer; move it or merge elsewhere."); return; }
         if (this.isControl(layer) !== this.isControl(below) || this.isReference(layer) !== this.isReference(below)) { this.setStatus("Only layers of the same kind (image, control or reference) can be merged."); return; }
         this.pushUndo({ kind: "layers", label: "Merge down" });
+        if (dropped.length) this.layers = this.layers.filter((l) => !dropped.includes(l));
         this.mergeInto(layer, below);
         this.activeLayerId = below.id;
         this.layerSel = new Set();
         this.renderLayers(); this.renderHistory(); this.draw();
-        this.setStatus(`${layer.name} merged into ${below.name}${this.matchActive(layer) ? " (its colour match was not baked)" : ""}.`, this.matchActive(layer) ? "warn" : "info");
+        this.setStatus(`${layer.name} merged into ${below.name}${dropWord}${this.matchActive(layer) ? " (its colour match was not baked)" : ""}.`, this.matchActive(layer) ? "warn" : "info");
     }
 
     /**
@@ -423,6 +437,9 @@ export class LayersPart {
         if (sel.some((l) => this.isControl(l) !== this.isControl(sel[0]))) { this.setStatus("Only layers of the same kind (image or control) can be merged."); return false; }
         if (this.pending) this.cancelPending();
         this.pushUndo({ kind: "layers", label: `Merge ${sel.length} layers` });
+        // the shown variants go in; the sets' hidden variants are dropped (item 60 §6.3)
+        const dropped = sel.flatMap((l) => this.hiddenMembersOf(l));
+        if (dropped.length) this.layers = this.layers.filter((l) => !dropped.includes(l));
         const unbaked = sel.slice(1).some((l) => this.matchActive(l));
         let top = sel[sel.length - 1];
         for (let k = sel.length - 2; k >= 0; k--) {
@@ -436,7 +453,7 @@ export class LayersPart {
         this.activeLayerId = top.id;
         this.layerSel = new Set();
         this.renderLayers(); this.renderHistory(); this.draw();
-        this.setStatus(`${sel.length} layers merged into ${top.name}${unbaked ? " (a colour match was not baked)" : ""}. Ctrl+Z takes it back.`, unbaked ? "warn" : "info");
+        this.setStatus(`${sel.length} layers merged into ${top.name}${dropped.length ? ` (${dropped.length} hidden variant${dropped.length > 1 ? "s" : ""} dropped)` : ""}${unbaked ? " (a colour match was not baked)" : ""}. Ctrl+Z takes it back.`, unbaked ? "warn" : "info");
         return true;
     }
 
@@ -573,11 +590,14 @@ export class LayersPart {
         const target = this.layers.find((l) => l.id === id);
         if (!target) return;
         if (this.isLocked(target)) { this.setStatus(`${target.name} is locked. Unlock it first.`); return; }
-        if (this.pending && this.pending.layer.id === id) this.cancelPending();
+        // a set's row goes with all its variants (item 60 §6.3)
+        const gone = this.withVariantMembers([target]), goneIds = new Set(gone.map((l) => l.id));
+        if (this.pending && goneIds.has(this.pending.layer.id)) this.cancelPending();
         this.pushUndo({ kind: "layers", label: "Delete layer" });
-        this.layers = this.layers.filter((l) => l.id !== id);
-        if (this.activeLayerId === id) this.activeLayerId = null;
-        if (this.maskView && this.maskView.id === id) this.maskView = null;
+        this.layers = this.layers.filter((l) => !goneIds.has(l.id));
+        if (goneIds.has(this.activeLayerId)) this.activeLayerId = null;
+        if (this.maskView && goneIds.has(this.maskView.id)) this.maskView = null;
+        if (gone.length > 1) this.setStatus(`${target.name} deleted with its ${gone.length} variants. Ctrl+Z takes it back.`);
         this.uploaded.baseHash = null;
         this.uploaded.controlHash = null;
         this.refsMutated();
@@ -591,21 +611,24 @@ export class LayersPart {
     /** Delete several layers as one undo step; locked ones stay (and are named). */
     removeLayers(ids) {
         const want = new Set(ids);
-        const hit = this.layers.filter((l) => want.has(l.id));
-        const locked = hit.filter((l) => this.isLocked(l)), gone = hit.filter((l) => !this.isLocked(l));
+        // a set's row stands for all its variants (item 60 §6.3); its hidden members are not counted as layers
+        const hit = this.layers.filter((l) => want.has(l.id) && !this.isHiddenVariant(l));
+        const locked = hit.filter((l) => this.isLocked(l)), rows = hit.filter((l) => !this.isLocked(l));
+        const gone = this.withVariantMembers(rows);
+        const extra = gone.length - rows.length;
         if (!gone.length) { this.setStatus(locked.length ? `${locked.map((l) => l.name).join(", ")} ${locked.length > 1 ? "are" : "is"} locked. Unlock first.` : "No layer to delete.", "info"); return 0; }
         if (this.pending && gone.includes(this.pending.layer)) this.cancelPending();
-        this.pushUndo({ kind: "layers", label: gone.length > 1 ? `Delete ${gone.length} layers` : "Delete layer" });
+        this.pushUndo({ kind: "layers", label: rows.length > 1 ? `Delete ${rows.length} layers` : "Delete layer" });
         this.layers = this.layers.filter((l) => !gone.includes(l));
         if (gone.some((l) => l.id === this.activeLayerId)) this.activeLayerId = locked.length ? locked[locked.length - 1].id : null;
-        if (this.maskView && ids.includes(this.maskView.id)) this.maskView = null;
+        if (this.maskView && gone.some((l) => l.id === this.maskView.id)) this.maskView = null;
         this.layerSel = new Set(locked.length > 1 ? locked.map((l) => l.id) : []);
         this.uploaded.baseHash = null;
         this.uploaded.controlHash = null;
         this.refsMutated();
         this.renderLayers(); this.renderHistory(); this.draw(); this.drawThumb(); this.notifyChanged();
-        this.setStatus(`${gone.length} layer${gone.length > 1 ? "s" : ""} deleted${locked.length ? `; ${locked.map((l) => l.name).join(", ")} locked, kept` : ""}. Ctrl+Z takes it back.`);
-        return gone.length;
+        this.setStatus(`${rows.length} layer${rows.length > 1 ? "s" : ""} deleted${extra ? ` with ${extra} hidden variant${extra > 1 ? "s" : ""}` : ""}${locked.length ? `; ${locked.map((l) => l.name).join(", ")} locked, kept` : ""}. Ctrl+Z takes it back.`);
+        return rows.length;
     }
 
     /** Show or hide, lock or unlock every selected layer the way the clicked row's switch goes. */
@@ -671,15 +694,20 @@ export class LayersPart {
     }
 
     async addResults(results) {
+        // the app's variants (item 60 V2): a result whose run was to be a variant carries `variant`; one that lands
+        // nothing lets go of its run's place (the landing does it in landAsVariant)
+        const letGo = (r) => { if (r && r.variant && this.variantLetGo) this.variantLetGo(r.variant); };
+        this.lastLanding = null;
         for (const r of results || []) {
-            if (!r || !r.filename) continue;
+            if (!r || !r.filename) { letGo(r); continue; }
             const key = (r.subfolder || "") + "/" + r.filename;
-            if (this.seenResults.has(key)) continue;
+            if (this.seenResults.has(key)) { letGo(r); continue; }
             this.seenResults.add(key);
             try {
                 const ref = { filename: r.filename, subfolder: r.subfolder || SUBFOLDER, type: r.type || "output" };
                 const img = await loadImageEl(viewUrl(ref));
                 if (!this.width) {
+                    letGo(r);
                     await this.setBase(ref, img, { keepLayers: false });
                     continue;
                 }
@@ -700,13 +728,21 @@ export class LayersPart {
                     refs: r.refs !== undefined ? r.refs : refsNow(),
                     seed: r.seed !== undefined ? r.seed : this.genSettings.seed, mode: r.mode !== undefined ? r.mode : this.genSettings.mode,
                     denoise: r.denoise !== undefined ? r.denoise : this.genSettings.denoise,
+                    // the selection's bounds at the click (item 60, V6's review): the next run is a variant only on its area
+                    ...(r.variant && Array.isArray(r.variant.sel) ? { sel: r.variant.sel.slice(0, 4) } : {}),
                     // what the host says of the run (the app: model, route, seconds); shown, never stored (getValue lists its fields)
                     via: r.via ? String(r.via) : null });
                 this.renderHistory();
                 const al = r.align && r.align.aligned ? ` · aligned (shift ${r.align.shift[0]}, ${r.align.shift[1]} px, scale ${r.align.scale[0]}, ${r.align.scale[1]})` : "";
-                this.setStatus(`Result ${n} added (${r.width} × ${r.height} at ${r.x}, ${r.y})${r.via ? " · " + r.via : ""}${al}`);
-                if (this.layerLanded) this.layerLanded(layer, "result");
+                // a variant of the result layer on the same box (the app, item 60 V2): joined here, within the landing's step
+                const landed = r.variant && this.landAsVariant ? this.landAsVariant(layer, r) : null;
+                this.lastLanding = { layerId: layer.id, landedAs: landed ? landed.landedAs : "layer", note: landed ? landed.note : null, set: landed && landed.landedAs === "variant" ? layer.vset : null, index: landed ? landed.index : 0, count: landed ? landed.count : 0 };
+                if (landed && landed.landedAs === "variant") this.setStatus(`Result ${n} is variant ${landed.index} of ${landed.count} of ${layer.name} (${r.width} × ${r.height} at ${r.x}, ${r.y})${r.via ? " · " + r.via : ""}${al}. Alt+, / Alt+. step through them.`);
+                else this.setStatus(`Result ${n} added (${r.width} × ${r.height} at ${r.x}, ${r.y})${r.via ? " · " + r.via : ""}${al}${landed && landed.note ? " " + landed.note : ""}`, landed && landed.note ? "info" : undefined);
+                // a variant takes its row's name: the row was named when its first result landed
+                if (this.layerLanded && !(landed && landed.landedAs === "variant")) this.layerLanded(layer, "result");
             } catch (err) {
+                letGo(r);
                 console.error(err);
                 this.setStatus(String(err.message || err), failKind(err));
             }
@@ -730,6 +766,7 @@ export class LayersPart {
         for (let i = this.layers.length - 1; i >= 0; i--) {
             const layer = this.layers[i];
             if (this.isReference(layer)) continue;   // references have their own list below
+            if (this.isHiddenVariant(layer)) continue;   // a set is one row, its shown variant (item 60 §6.1)
             const chain = this.groupsOf(layer.group).reverse();
             let k = 0;
             while (k < open.length && k < chain.length && open[k] === chain[k]) k++;
@@ -801,11 +838,15 @@ export class LayersPart {
             name.title = `${layer.w} × ${layer.h} at ${layer.x}, ${layer.y}. Double-click to rename`;
             name.addEventListener("dblclick", (e) => { e.stopPropagation(); this.renameLayerInline(layer, name); });
             top.appendChild(name);
+            const isSet = !!layer.vset;
+            if (isSet) { row.classList.add("ipc-vset"); top.appendChild(this.buildVariantControl(layer)); }
             const refIndex = this.isReference(layer) ? this.referenceLayers().indexOf(layer) : -1;
             const isFx = layer.kind === "filter";
             const kindText = isFx ? (this.isFillLayer(layer) ? "fill" : "filter") : (this.isControl(layer) ? layer.role : (this.isReference(layer) ? (refIndex >= 0 ? refBadge(refIndex) : "ref (hidden)") : layer.kind));
             if (isFx || this.isControl(layer)) {
                 top.appendChild(el("span", "ipc-kind" + (isFx ? " ipc-fxk" : " ipc-ctrl"), kindText));
+            } else if (isSet) {
+                // a set never becomes a reference (Split into layers first): no kind switch on its row
             } else {
                 // image / result / paint / text layers switch between "part of the image" and "reference" right here
                 const ks = document.createElement("select");
@@ -891,7 +932,7 @@ export class LayersPart {
             const role = selectInput(ROLES, layer.role || "none", "Role: none = part of the image; reference = not in the image, sent along with crop_image as an extra batch image (Flux.2 / Kontext multi-reference); scribble, lineart, depth, pose, canny, other = control_image on black");
             role.addEventListener("change", () => this.setLayerRole(layer, role.value));
             roleLab.appendChild(role);
-            roleLab.hidden = isFx;
+            roleLab.hidden = isFx || isSet;
             modeRow.appendChild(roleLab);
             row.appendChild(modeRow);
 

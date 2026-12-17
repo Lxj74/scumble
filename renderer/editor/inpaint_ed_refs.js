@@ -278,6 +278,8 @@ export class RefsPart {
     setLayerRole(layer, role) {
         role = role || "none";
         if (!layer || (layer.role || "none") === role) return;
+        // a set never becomes a reference or a control layer (item 60 §6.3): its members would leave it one by one
+        if (layer.vset) { this.setStatus(`${layer.name} has variants: Split into layers first (right-click the row), then change the role.`, "info"); this.renderLayers(); return false; }
         this.pushUndo({ kind: "layers", label: "Layer role" });
         const was = this.isReference(layer);
         layer.role = role;

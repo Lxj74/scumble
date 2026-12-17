@@ -139,7 +139,7 @@ written down anywhere.
   --enable-manager`; three packs fail at import as before: `dlss`, `inpaint`, `comfyui-tosvg`); the live node folder
   is at `f7f278f` (the 0.1.57 editor); the node on the Comfy Registry is 0.4.1, Active; the Store's live version is
   0.1.57.
-- **Counts:** 135 MCP tools on `main` (124 in 0.1.60). `mcp-publisher` 1.8.1 lay in session `2d41a0a1`'s scratchpad `mcppub/` (a scratchpad can
+- **Counts:** 135 MCP tools on `main` (124 in 0.1.60), 137 on the branch `variants` (V5: `set_variant`, `edit_variants`). `mcp-publisher` 1.8.1 lay in session `2d41a0a1`'s scratchpad `mcppub/` (a scratchpad can
   be gone: download it again then).
 
 - **0.1.61 is out** (2026-12-04, tag v0.1.61 on `36502baa`, published 07:03:54Z; the user: "ok, mach den release"):
@@ -396,9 +396,29 @@ planning it. A new item gets its number and a few lines here; its research goes 
   (`docs/research/mirage_spike_2026-11-16/`). **On hold**, stays on this list.
 - 55: the ONNX helpers off the main process: U0 and U1 shipped in 0.1.53. Open: U2 and `warmObjects`
   (`docs/PLAN_HELPERS_PROCESS.md` §4, the questions of its §6).
-- 60: variants on a result layer, and compare against what lies below: planned, not built (`docs/PLAN_VARIANTS.md`,
-  sessions V0-V6, about 7.5-10 days inferred, 21 questions in its §10; re-read its anchors at V0, the files were split
-  since).
+- 60: variants on a result layer, and compare against what lies below (`docs/PLAN_VARIANTS.md`, sessions V0-V6 and C).
+  **Building since 2026-12-17 on the branch `variants`** (the user: "ok, dann lass uns das noch bauen und dann machen
+  wir nen release"; §12: the §10 recommendations taken, the keys Alt+, / Alt+. since item 83 has `,` / `.`, and a
+  *Count* 1-8 on Generate whose runs land as variants of one layer, session C after V2). **V0 done** (the stack walks'
+  `passShows` and `omit`), **V1 done** (`bcce5480`: `variants.js`, `inpaint_ed_variants.js` without UI, the format version
+  3; §13 "As built"), **V2 done** (landing as a variant: `host_variants.js`, `omit` in the crop, the finish and the local
+  upload, `landAsVariant`, *Same area again*, Shift+Generate, `generate as`; gate `variants` runs `tools/variants_test.py`
+  too), **C done** (the Count 1-8 beside Generate, `genSettings.count`; `host_variants.js` `generateCount`: API runs one
+  after another, local ones queued at once, seeds field / +1 or random; MCP `generate count`, answer `variants`; §13);
+  **V3 done** (the row `◀ k/n ▶`, Alt+, / Alt+., every operation of §6.3 on a set's row, the row menu, the history
+  panel's marks and thumbnail click, PSD / ORA skip the hidden variants; gate `variants` runs `tools/variants_row_test.py`
+  too; §13); **V4 done** (Compare in two modes: A / B of two results or two variants of one set, the other areas' results
+  kept, B following Alt+, / Alt+.; without / with a layer from the view bar's button beside the peek and the layer menu;
+  no hold key, Q16 decided unattended; gate `variants` runs `tools/variants_compare_test.py` too; §13); **V5 done** (MCP:
+  rows in `list_layers` / `status` / the plugin API, `findLayer` refuses a hidden variant's id but in `set_variant`,
+  `edit_variants`, `compare`; `compare`'s two modes, `each_area`'s `variant`; the assistant's rows; 137 tools; gate
+  `variants` runs `tools/variants_mcp_test.py` too; and the fix of the `commands` gate's `refs_over_cap`, `a166bf6c`: a
+  reservation whose recorded layer is gone starts again silently; §13); **V6 done** (the manual's chapters *Variants of a
+  result* and *Compare*, README, TESTING.md; the 15k look, `docs/measurements/variants_2026-12-17/`: a switch 6 ms and its
+  frame 22 ms on tiles, the set costs nothing beyond its pixels; a review by three agents, ten findings fixed in
+  `d3a44360`, among them two areas with one crop box joining (the history's `sel` now), the tiles program's filter
+  statistics without `omit`, the assistant's unasked merge of a set; §13). **All sessions done: merge into `main` with
+  0.1.65.**
 - 64: a harmonization model against colour match: PCT-Net tested, not clearly better
   (`docs/research/harmonize_2026-11-16/`). **On hold**, stays on this list.
 - 70: `fitEdges` in Rust (K35). Parked, someday maybe: 15-25 ms to win on a standalone *Match edges*.
@@ -630,7 +650,12 @@ planning it. A new item gets its number and a few lines here; its research goes 
   with a version stack back on the board, `board_*` MCP commands. To check at the plan: local ComfyUI recipes go
   through the canvas node (`queueGenerate`), so a board run likely needs a hidden temporary document per run; item 60
   (variants) may fold into the board. Open questions: own iteration or also client moodboards (sharing, export);
-  video on the board; item 60 folded in or kept apart. **Next:** the plan `docs/PLAN_BOARD.md` in a Fable session
+  video on the board; item 60 folded in or kept apart. **Built on its own branch** (the user, 2026-12-11: "lass es uns
+  aber als seperaten branch entwickeln", merged into main "wenn es perfekt ist"): a long-lived branch `board` in its own
+  worktree, main goes on with releases meanwhile, main merged into `board` after every release; the board docks on
+  through one seam (its own folders `electron/main/board/`, `renderer/board/`, one `install()` call in `main.js`, one
+  block in `preload.js`, a menu entry, its commands spread into `COMMANDS`; as the ComfyUI window hangs on today) and a
+  switch that keeps it hidden, so the merge touches only those lines. **Next:** the plan `docs/PLAN_BOARD.md` in a Fable session
   (the user's rule: plans with Fable, builds with Opus), starting with a B0 spike (500 images, memory and fps). In public
   texts describe what it does, never another product's name.
 - 88: the Mac app outside /Applications (the user's update test, 2026-12-11): from Downloads macOS runs a translocated
@@ -638,6 +663,26 @@ planning it. A new item gets its number and a few lines here; its research goes 
   on macOS, when `app.isInApplicationsFolder()` is false, offer once to move it (`app.moveToApplicationsFolder()`,
   which needs write access to /Applications; without admin rights offer `~/Applications` or explain the drag), and turn
   the updater's read-only error into a plain sentence with the way out. Not built.
+- 89: **glow paint**, painted light sources with 2D global illumination (the user, 2026-12-12, a brainstorm from a
+  video of `Carcodee/CodeVkEngine`, MIT, its Flat_Renderer: Radiance Cascades over a painted light layer and a PBR
+  ground). Today's light brush paints only the mask of one fixed light; here every painted shape (a neon tube, a
+  flame, a window) emits light onto the surfaces around it, many emitters at about one cost, soft shadows from the depth
+  map, the facing from the surface maps' normals, maybe one bounce (the lit picture fed back as an emitter). Its four
+  cascade passes are small GLSL 450 fragment shaders (about 500 lines, prototype quality): portable to WebGL2 with
+  their MIT notice kept, or written fresh from the paper with them as the reference. Risks: the cascades assume a flat
+  top-down world and a photo has perspective (light must not slip across depth jumps); at 15k it runs at 1-2K and comes
+  back through the guided filter. **First a spike** (about 1 day, inferred): one WebGL2 pass at 1024², its ms, and the
+  user's eye on a real photo; then the plan (Fable), the build about 5-8 days (inferred). Not planned yet.
+- 90: **light rays (god rays) in Relight** (the user, 2026-12-12: "man markiert das fenster oder lichtquelle... setzt
+  punkt oder zieht linie und da kommen die godrays raus, dann stellt man winkel ein", several at once). Scumble has no
+  rays today (no rays filter, no radial blur; a spot's gobo lights only the patch on the surface). Sketched in chat:
+  sources as a point, a line (a window's edge, a door gap) or a shape (a selection or a layer's mask: the window's
+  opening, its bars cut dark gaps), each with an angle, a spread (parallel like sun through a window, or fanned), a
+  length, strength, Kelvin, softness and broken dusty streaks; the depth map cuts the beam where something stands in
+  front; one source may also lay its patch on the floor (a spot with the same shape as gobo). Handles on the Lights
+  tool (L). A pass of its own after the relight shader (its ten sampler units are full, `relightAux`), screened over,
+  at a reduced size and brought back up at 15k, more sources than `LIGHT_MAX`. MCP and the assistant. About 3-5 days
+  (inferred); looks judged by the user's eye. Item 89's glow may feed it later. Not planned yet.
 - Not numbered: **B3, the macOS build** (`docs/PLAN_0_1_24.md`; the user tests on their MacBook, a friend signs and
   releases, memory `scumble-macos-friend`; public since 0.1.64, Apple Silicon only). Linux is built by CI and was never
   run. Types stage 3 (`docs/PLAN_TYPES.md`). A parked idea, not a plan: a mobile companion.
@@ -672,7 +717,7 @@ rounds: `PX_ONLY` for `tools/px_test.js`, `tools/mutation_round.py` (`docs/TESTI
 coverage"). `tools/close_app.py` closes an instance by its DevTools port
 (`SCUMBLE_CDP_PORT`). Gates: `pixels editor composite commands shape brush film glb ailabel size transparent generate log
 mcp nodecopy toapis openrouter ark recipes assistant llm export pxjobs upscale layered platform lint types help skins
-magnific oxen quit document docux metadata tiff canvasonly clip groups comfyview portable selection limit maps depth maskview edges depthfx grading masks effects mcpb blendmodes relight cloudjobs loras key areas cli helpers deeppaint wrap meshwarp mainunit shadow`, plus `docperf:<W>x<H>` (a .scumble save and open at size), `smoke` (a real Flux run; check `/queue` first, and not while the user needs
+magnific oxen quit document docux metadata tiff canvasonly clip groups comfyview portable selection limit maps depth maskview edges depthfx grading masks effects mcpb blendmodes relight cloudjobs loras key areas cli helpers deeppaint wrap meshwarp mainunit shadow variants minimax compatimage commands_doc node`, plus `docperf:<W>x<H>` (a .scumble save and open at size), `smoke` (a real Flux run; check `/queue` first, and not while the user needs
 ComfyUI), `perf:<W>x<H>`, `exportperf:<W>x<H>[,--filter=film.look]`, `tiffperf:<W>x<H>` (a TIFF export and open at size) and `huge:<W>x<H>` (the 30k gate; it refuses to run
 against a connected instance). `quit` and `quit:<W>x<H>` start and close their own instances (port +17): a test that
 closes the app must send WM_CLOSE, since a page's `window.close()` skips the window's close event. **`--offline` starts the instance with `--no-comfy`**: it does not connect, so no upload is

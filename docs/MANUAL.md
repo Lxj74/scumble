@@ -90,7 +90,7 @@ The prompt goes into the Generate tab on the right. Describe what should be in t
 
 The result arrives as a layer over the selection, and the layer row has a Match slider. That slider is the small feature that saves most results: it matches the colours of the generated patch to what surrounds it, so the piece stops looking pasted in. Start at 100 %, pull it back when the model's own tone is worth keeping.
 
-Happy with it? Ctrl+Shift+E exports the visible picture, and Ctrl+S keeps the whole document, every layer still editable, as a .scumble file. Not happy? Press Generate again — a new seed, a new layer, and you can compare the two by toggling their eyes.
+Happy with it? Ctrl+Shift+E exports the visible picture, and Ctrl+S keeps the whole document, every layer still editable, as a .scumble file. Not happy? Press Generate again — a new seed, and the new result lands as the second variant of the same layer, so you can step between the two on its row and keep the better one (the next chapter).
 
 ### Steps
 
@@ -107,6 +107,58 @@ Happy with it? Ctrl+Shift+E exports the visible picture, and Ctrl+S keeps the wh
 - **Several separate areas** in one selection (three people selected by text, say) go to the model as one box around all of them, scaled down to the model's size, so each area comes back soft; the status line says so when that box goes out at less than half its size. **Each area**, beside Generate, is shown while the selection holds two or more separate areas and runs each one as its own crop and run instead: the same prompt and the same recipe, one after another, each result its own layer. Your selection stays as it is while they run, so you can go on working; only what would change the picture the areas were cut from (a turn, a crop or resize, a new picture, Generate new) and a second Generate on the same tab wait until they are done. It takes up to 8 areas; areas whose boxes would overlap count as one, and specks (anything smaller than a 20,000th of the picture, and on a small picture anything under 256 pixels) are left out unless they lie inside an area's box. On an API model every area is a run of its own and is charged as one, so Scumble asks first (the in-app models are free and do not ask). On your own ComfyUI the next area is queued only once the one before has landed. While the areas run, the button reads *Stop*: it stops the run going (an API run as Cancel does; one on your ComfyUI finishes there) and the areas not yet sent never go.
 - Every document is a tab: Ctrl+T new, Ctrl+W close, Ctrl+Shift+T reopen the last one closed, Ctrl+Tab next. A run keeps going while another tab is in front.
 - Ctrl+Z is a real undo stack, not a single step, and it covers the assistant's work too. The **Undo history** section of the Image tab lists every step by name, oldest first; a click on a row jumps there, and the rows below the highlighted one are what redo brings back. **Snapshot** keeps the whole document under a name (up to eight per tab, not saved with the file), and Restore puts it back as one undo step. How many steps are kept is set under Settings › Rendering (30 steps, 384 MB by default).
+
+## Variants of a result
+
+<!-- slug: variants -->
+_Generate the same area again and the new result joins the first as a variant of one layer: one row, ◀ 2/3 ▶, step through them and keep the best._
+
+A model rarely gets it right the first time, and the second try is not always better than the first. So a second Generate on the same area does not stack a new layer on the old one. It lands as a variant of the layer that is already there: the row now reads ◀ 2/2 ▶, the new result is shown, and the first one waits underneath, hidden, until you step back to it. Press Generate five times and you have five variants in one row, each with its own seed, and you choose between them by looking, not by switching eyes on and off.
+
+Each variant is made from the picture under the layer. The variants already there are left out of the crop the model gets and out of the colour match, so the third try never sees the second one's colours or shapes. "The same area" means the same crop box and a selection over the same place: a Generate on the same selection, or on one that overlaps it by at least half of the smaller of the two and comes out at the same box, joins; a different box makes a layer of its own, as before, and so does a second small spot whose crop happens to be the same box (two blemishes near one corner).
+
+Step through a set with the ◀ and ▶ on its row, or with Alt+, and Alt+. while the row is active; the last one wraps round to the first. Hover the k/n count for a list of every variant with its seed, how it ran and the start of its prompt. What belongs to the row stays with the row when you switch: its name, the eye, opacity, blend mode, lock, clipping and its place in the stack and in a group. What belongs to each variant stays with that variant: its pixels, its position, its mask and its Match setting (a new variant takes the shown one's Match when it lands). A run of switches is one undo step, so Ctrl+Z takes you back to the variant you started from.
+
+**Count**, the small × field after Generate, makes several runs from one click: set it to 4 and one Generate makes four runs on the same area, each with its own seed, and all four land as variants of one layer. The first run takes the seed field's seed; after that each run gets a new random seed while the seed is set to random, or the seed plus one, plus two and so on when it is fixed, so a set can be made again. On an API model the runs go one after another, each landed before the next is sent, and each run is charged; on your own ComfyUI all of them are queued at once. Cancel stops the run in flight and the ones not yet sent. The field is hidden for a recipe that takes no count: the upscalers, the Realism Pass and a text-to-image recipe.
+
+### Steps
+
+1. **Generate.** Select an area and press Generate. The result lands as a layer, as always.
+2. **Again.** Press Generate again without changing the selection, or set Count to the number of tries first. Each new result joins the layer as its next variant; the status line says "Result 5 is variant 2 of 2 of Result 1".
+3. **Choose.** Step through them with ◀ ▶ on the row or Alt+, and Alt+. — the Compare button of the History section puts two of them side by side (the next chapter).
+4. **Keep.** Right-click the row and pick *Keep this variant* to drop the others, or *Discard this variant* to drop only the one shown. Or keep all of them: a .scumble document saves every variant.
+
+### Notes
+
+- **A new layer instead:** hold Shift when you click Generate, or press Ctrl+Shift+Enter, and that one run lands as a layer of its own. *Same area again* in the Generate tab sets what a Generate on a result layer's area does for the whole document: "a variant of its layer" (the default) or "a new layer". With "a new layer", a Count of 4 gives four plain layers, as four clicks would.
+- **When a run cannot join:** if the layer was locked or deleted while the run was out, the result lands as a layer of its own and the status line says why.
+- **The row's menu** on a layer with variants: *Keep this variant*, *Discard this variant* (the one before it is shown next), *Split into layers* (every variant becomes a plain layer of its own, named after its history entry) and *Compare variants*. Select two or more result layers and the menu offers *Join n layers as variants*, which makes one set of them.
+- **The row is one layer** for everything else: delete takes every variant with it (the status line says how many), merge down merges the shown variant and drops the hidden ones, moving it up or down, dragging it and grouping it take the whole set, and Alt+click on its eye (solo) shows the variant that is shown. A set cannot become a reference layer; split it first.
+- **The history** marks each variant's entry "variant 2 of 3" (", shown" on the one in the picture). A click on its thumbnail shows that variant, and *Discard* on an entry discards that variant.
+- **Exports** hold what you see: the flat picture, and in a PSD or ORA file the row once, as its shown variant. Only a .scumble document keeps the hidden variants. An older Scumble opens such a document with the variants as plain layers, the hidden ones hidden.
+- **Each area** with a Count of 3 makes three variants per area; Scumble asks first on an API model, and the question counts areas × runs.
+- **Memory:** a hidden variant costs what its pixels cost, nothing more. Eight variants of 3,000 × 3,000 in a 15,000 px picture take about 290 MB, and a switch between them draws in about the time of any other change to that layer.
+- **Agents** generate with `count` and `as` (layer or variant), step with `set_variant`, and keep, discard, split or join with `edit_variants` (the MCP chapter's list).
+
+## Compare
+
+<!-- slug: compare -->
+_Two pictures side by side with a divider: two results or two variants, or the picture without and with one layer._
+
+Compare splits the canvas with a divider you drag: one picture on the left, another on the right, both at the same zoom and place, so the difference is where you look rather than something you remember. It comes in two kinds, and one Compare is on at a time.
+
+**Two results or two variants.** The Compare button in the History section's header starts it. With a layer with variants active, the variant before the shown one is on the left (A) and the shown one on the right (B), and Alt+, and Alt+. step the right side through the set's other variants, skipping the one on the left. Without a set active it takes the two newest result layers. Ctrl+click a history thumbnail to put that result on the left, Shift+click to put it on the right. Every other result in the picture stays where it is on both sides, so you compare the two tries in the finished picture, not on their own.
+
+**Without and with a layer.** The button beside the peek in the view bar, or *Compare without this layer* in a layer's menu, shows the picture without the active layer on the left and with it on the right. That is the way to judge a filter layer, a Realism Pass layer, a colour-matched patch or a text layer: one glance at what it does to the whole picture. A layer with variants is compared as its shown variant.
+
+The labels at the top say what each side is ("A · Result 1, variant 2", "Without · Grain"). Drag the divider anywhere; its place is kept for the next Compare. Esc ends it, and so does a second click on the button that started it. Holding \ to peek at the base picture wins over a Compare while it is held, and the Compare comes back when you let go.
+
+### Notes
+
+- A reference or a control layer is not part of the picture, so the menu offers no Compare for it. Compare on a hidden layer starts, and says that both sides are the same.
+- Deleting or discarding a layer that one side shows ends the Compare.
+- Snapping (smart guides) follows what each side shows.
+- Agents use `compare`: `a` and `b` for two results or variants, `layer` for without and with, `split` for the divider, `enabled` false to end it.
 
 ## A frame from a video
 
@@ -917,6 +969,7 @@ Two of them are worth knowing before the rest. Hold the backslash key to peek at
 | Ctrl+Shift+R  ·  Ctrl+Shift+G | Rulers · grid |
 | Tab | Canvas only: every bar and panel goes, the picture fills the screen; Tab or Escape brings them back |
 | Alt+J | Clipping warning: pure black shows blue, pure white red, on the screen only (J itself is the healing brush) |
+| Escape | End a Compare (the divider view) |
 
 #### Selection
 
@@ -946,12 +999,14 @@ Two of them are worth knowing before the rest. Hold the backslash key to peek at
 | Ctrl+C  ·  Ctrl+Shift+C | Copy the selection · copy it merged |
 | Ctrl+X  ·  Ctrl+V | Cut · paste (also between tabs) |
 | Arrow keys | With the transform tool: nudge the layer by 1 px, with Shift by 10 |
+| Alt+,  ·  Alt+. | A layer with variants: show the previous · next variant (during a Compare of two variants: step the right side) |
 
 #### Generating
 
 | Key | What it does |
 | --- | --- |
 | Ctrl+Enter | Generate |
+| Ctrl+Shift+Enter  ·  Shift+click Generate | Generate as a new layer, not as a variant of the result on the same area |
 | Ctrl+U | Upsample the prompt with a language model |
 | Escape | Cancel what is running, or drop what is pending |
 | Enter | Apply what is pending: a transform, a polygon, a shape, the canvas frame |

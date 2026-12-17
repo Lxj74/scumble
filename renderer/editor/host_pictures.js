@@ -455,7 +455,8 @@ export const HostPicturesPart = {
         // Compare. The global pixelVersion stays in as a net for a pixel write a layer's own version misses
         const pv = (p) => (p ? `${objectId(p)}.${p.version || 0}` : "-");
         const readSig = (upTo) => {
-            const parts = [editor.width, editor.height, editor.pixelVersion || 0, pv(editor.basePx), editor.compareShow || ""];
+            const parts = [editor.width, editor.height, editor.pixelVersion || 0, pv(editor.basePx), editor.compareShow || "",
+                editor.compareHide || "", editor.compareLocal || ""];
             for (const l of editor.layers.slice(0, upTo)) {
                 if (editor.isReference(l) || editor.isControl(l)) continue;
                 parts.push(l.id, editor.shown(l) ? 1 : 0, l.opacity, l.blend || "", l.clip ? 1 : 0, l.group || "", l.x, l.y, l.w, l.h, l.kind,

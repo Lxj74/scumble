@@ -203,6 +203,8 @@ function buildTopBar(ed, root) {
     viewBox.appendChild(ed.gridBtn);
     ed.peekBtn = iconButton("peek", "Before / after: the base image without any layer. Hold \\ for a quick look, click to toggle.", () => { ed.peekBase = !ed.peekBase; ed.peekHold = false; ed.peekBtn.classList.toggle("ipc-toggle-on", ed.peekBase); ed.draw(); });
     viewBox.appendChild(ed.peekBtn);
+    ed.compareLayerBtn = iconButton("comparelayer", "Compare without / with the active layer: the picture without it on the left, with it on the right. Drag the divider; Esc or click again ends it.", () => ed.toggleCompareLayer());
+    viewBox.appendChild(ed.compareLayerBtn);
     viewBox.appendChild(iconButton("fit", "Fit to view (F); 1 shows 100 %", () => ed.fitView()));
     top.appendChild(viewBox);
 
@@ -211,7 +213,7 @@ function buildTopBar(ed, root) {
     ed.modeSel.classList.add("ipc-mode");
     ed.modeSel.addEventListener("change", () => { ed.genSettings.mode = ed.modeSel.value; ed.syncGenControls(); ed.renderInfo(); ed.notifyChanged(); host.modeChanged(ed, ed.modeSel.value); });
     top.appendChild(ed.modeSel);
-    ed.generateBtn = iconButton("play", "Queue the workflow (Ctrl+Enter). The result comes back as a new layer.", () => ed.generate(), "Generate");
+    ed.generateBtn = iconButton("play", "Queue the workflow (Ctrl+Enter). The result comes back as a layer; again on the same area, as a variant of that layer where the app does so. Shift+click (Ctrl+Shift+Enter): a new layer this once.", (e) => ed.generate(e && e.shiftKey ? { as: "layer" } : {}), "Generate");
     ed.generateBtn.classList.add("ipc-primary");
     top.appendChild(ed.generateBtn);
     if (host.overlay) {
@@ -994,7 +996,7 @@ function buildPrompt(ed, section) {
         ed.promptInput.addEventListener("keydown", (e) => {
             e.stopPropagation();
             if (e.key === "Escape") { ed.promptInput.blur(); ed.root.focus({ preventScroll: true }); }
-            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); ed.generate(); }
+            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); ed.generate(e.shiftKey ? { as: "layer" } : {}); }
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "u") { e.preventDefault(); ed.upsamplePrompt(); }
         });
         wrap.appendChild(ed.promptInput);
@@ -1123,7 +1125,7 @@ function buildHistory(ed, section) {
         sum.appendChild(el("span", "ipc-grow"));
         const clr = miniButton("trash", "Clear the history list (layers and files stay)", () => ed.clearHistory(), "ipc-del");
         clr.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); });
-        ed.compareBtn = miniButton("compare", "Compare two results side by side (the two newest, or Ctrl+click a thumbnail for A and Shift+click for B). Drag the divider; Esc or click again ends it.", () => ed.toggleCompare());
+        ed.compareBtn = miniButton("compare", "Compare two results side by side (the two newest; with a layer with variants active, the variant before the shown one and the shown one, Alt+, / Alt+. step B; or Ctrl+click a thumbnail for A and Shift+click for B). Drag the divider; Esc or click again ends it.", () => ed.toggleCompare());
         ed.compareBtn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); });
         sum.appendChild(ed.compareBtn);
         sum.appendChild(clr);

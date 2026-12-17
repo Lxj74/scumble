@@ -434,14 +434,37 @@ export class MasksPart {
         // the layers looked up at the click: an undo while the menu is open puts copies of the layers back
         const live = () => this.layers.filter((l) => ids.includes(l.id));
         const soloOn = !!this._solo && this._solo.key === [...ids].sort().join(" ");
+        // variants (item 60 §6.1): a set's row keeps, discards or splits; two or more result rows join as one set
+        const liveOne = () => this.layers.find((l) => l.id === layer.id) || null;
+        const vinfo = !many ? this.variantInfo(layer) : null;
+        const joinable = many && sel.every((l) => l.kind === "result" && (l.role || "none") === "none");
+        const variantActions = vinfo ? [
+            { icon: "solo", label: "Keep this variant", title: `Keep variant ${vinfo.shown} and discard the other ${vinfo.count - 1} (Ctrl+Z takes it back)`,
+                onClick: () => { const l = liveOne(); if (l) this.keepVariant(l); } },
+            { icon: "trash", label: "Discard this variant", title: "Remove the variant shown; the one before it is shown (Ctrl+Z takes it back)",
+                onClick: () => { const l = liveOne(); if (l) this.discardVariant(l); } },
+            { icon: "duplicate", label: "Split into layers", title: "Every variant a layer of its own, where it is (the hidden ones stay hidden, the picture does not change)",
+                onClick: () => { const l = liveOne(); if (l) this.splitVariants(l); } },
+            { icon: "compare", label: "Compare variants", title: "The variant before the shown one on the left, the shown one on the right; Alt+, / Alt+. step the right side through the others. Esc ends it",
+                onClick: () => { const l = liveOne(); if (l) this.compareVariants(l); } },
+            { sep: true },
+        ] : joinable ? [
+            { icon: "merge", label: `Join ${sel.length} layers as variants`, title: "One layer with these results as its variants: the topmost shown, Alt+, / Alt+. step through them",
+                onClick: () => { const l = live(); if (l.length > 1) this.joinAsVariants(l); } },
+            { sep: true },
+        ] : [];
         this.openFlyout({
             btn: row, items: [],
             actions: [
+                ...variantActions,
                 { icon: "solo", label: soloOn ? "End solo" : (many ? "Show only these layers" : "Show only this layer"), key: "Alt+click eye",
                     title: "Hide every other layer; the same again brings back what was visible before (references stay as they are)",
                     onClick: () => { const l = live(); if (l.length) this.soloLayers(l); } },
                 { icon: "eye", label: "Show all layers", title: this._solo ? "End the solo: every layer as visible as it was before" : "Show every layer of the picture",
                     onClick: () => this.showAllLayers() },
+                ...(many || this.isReference(layer) || this.isControl(layer) ? [] : [{ icon: "comparelayer", label: "Compare without this layer",
+                    title: "The whole picture without this layer on the left, with it on the right (the layers above it stay). Esc ends it",
+                    onClick: () => { const l = liveOne(); if (l) this.compareLayer(l); } }]),
                 { sep: true },
                 { icon: "clip", label: layer.clip ? (many ? "Release clipping" : "Release clipping mask") : "Clip to layer below", key: "Ctrl+Alt+G",
                     title: layer.clip ? "Draw the layer on its own again" : "Show this layer only where the layer under it has pixels (also: Alt+click the line between the two rows)",
@@ -476,7 +499,7 @@ export class MasksPart {
         if (want) {
             const bad = ls.find((l) => this.isReference(l) || this.isControl(l));
             if (bad) { this.setStatus(`${bad.name} is not part of the picture (${this.isReference(bad) ? "a reference" : "a control layer"}): there is nothing to clip.`); return false; }
-            const lowest = ls.reduce((m, l) => Math.min(m, this.layers.indexOf(l)), Infinity);
+            const lowest = ls.reduce((m, l) => Math.min(m, this.variantSpan(l)[0]), Infinity);   // a set's block: its lowest member
             if (lowest <= 0 || ls.length === this.layers.length) { this.setStatus("The bottom layer has no layer below it to clip to."); return false; }
         }
         const change = ls.filter((l) => !!l.clip !== want);
@@ -516,7 +539,7 @@ export class MasksPart {
     /** "Show all layers": ends a solo if one is on, else shows every layer of the picture. */
     showAllLayers() {
         if (this._solo) return this.unsolo();
-        for (const l of this.layers) if (!this.isReference(l)) l.visible = true;
+        for (const l of this.layers) if (!this.isReference(l) && !this.isHiddenVariant(l)) l.visible = true;   // a set shows one variant (item 60)
         for (const g of this.groups) g.visible = true;
         this.visibilityChanged();
         this.setStatus("All layers shown.");

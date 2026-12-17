@@ -3,14 +3,14 @@
 
 import { host } from "./editor/host.js";
 import { BLEND_MODES } from "./editor/inpaint_canvas.js";
-import { MASK_OPS, P, TRANSFORM_MODES, clampInt, findGroup, findLayer, groupSummary, layerSummary, mergedClip, pendingSize, pointList, refuseLayer, touch, until } from "./commands_util.js";
+import { MASK_OPS, P, TRANSFORM_MODES, clampInt, findGroup, findLayer, groupSummary, layerSummary, mergedClip, pendingSize, pointList, refuseLayer, rowsOf, touch, until, variantOf } from "./commands_util.js";
 
 /** @typedef {import("./commands.js").Command} Command */
 
 /** @satisfies {Record<string, Command>} */
 export const LayerCommandsPart = {
     // -- layers --
-    list_layers: { readOnly: true, description: "All layers bottom to top with their properties; `selected` lists the layers selected with the active one; `groups` the folders (a layer's `group` is the innermost it is in, `parent` a group's).", params: {}, async run(ed) { return { active: ed.activeLayerId, selected: ed.selectedLayers ? ed.selectedLayers().map((l) => l.id) : [], layers: ed.layers.map((l) => layerSummary(ed, l)), groups: (ed.groups || []).map((g) => groupSummary(ed, g)) }; } },
+    list_layers: { readOnly: true, description: "All layers bottom to top with their properties, one entry per row of the layer panel; `selected` lists the layers selected with the active one; `groups` the folders (a layer's `group` is the innermost it is in, `parent` a group's). A result layer with variants (several runs on the same area, generate as auto or count) is one row, the variant shown: its `variants` is { set, shown (the index shown), count, items: [{ id, index, shown, seed, mode, prompt }] }; the hidden variants are not listed as layers and are addressed by their ids only in set_variant, edit_variants and compare.", params: {}, async run(ed) { return { active: ed.activeLayerId, selected: ed.selectedLayers ? ed.selectedLayers().map((l) => l.id) : [], layers: rowsOf(ed).map((l) => layerSummary(ed, l)), groups: (ed.groups || []).map((g) => groupSummary(ed, g)) }; } },
     set_active_layer: {
         description: "Make a layer the active one, or select several (`layers`: they move and scale together with the move tool, merge with Ctrl+E, delete together; the first becomes active).",
         params: { layer: P.layer("the layer: id, name or unique name fragment", { default: "" }), layers: { type: "array", items: { type: "string" }, description: "several layers (ids, names or unique name fragments) to select together" } },
@@ -77,7 +77,7 @@ export const LayerCommandsPart = {
         params: { name: P.str("layer name") },
         async run(ed, a) { const l = ed.addPaintLayer(); if (!l) throw new Error(ed.status); if (a.name) { l.name = String(a.name); touch(ed); } return layerSummary(ed, l); },
     },
-    remove_layer: { destructive: true, description: "Delete a layer. Refused on a locked layer.", params: { layer: P.layer("", { required: true }) }, async run(ed, a) { const l = findLayer(ed, a.layer); refuseLayer(ed, l); ed.removeLayer(l.id); return { removed: l.id, layers: ed.layers.length }; } },
+    remove_layer: { destructive: true, description: "Delete a layer. Refused on a locked layer. A result layer with variants goes with all its variants (variants_removed counts the hidden ones that went with it); edit_variants remove takes one variant.", params: { layer: P.layer("", { required: true }) }, async run(ed, a) { const l = findLayer(ed, a.layer); refuseLayer(ed, l); const hidden = l.vset && ed.variantMembers ? ed.variantMembers(l).length - 1 : 0; ed.removeLayer(l.id); return { removed: l.id, variants_removed: hidden, layers: rowsOf(ed).length }; } },
     frequency_separation: {
         description: "Frequency separation of the selection's box (or of the whole picture up to 16 MP): two layers on top, 'Low frequency' (its blur of radius px, normal) and 'High frequency' (the detail, linear light), which together give the picture back. One undo step; the high layer becomes active.",
         params: { radius: P.num("the blur radius in pixels (default: 0.4 % of the picture's short side)") },
@@ -88,8 +88,69 @@ export const LayerCommandsPart = {
         params: { grey: P.bool("fill it with 50 % grey (Photoshop's habit; about 600 MB at 15000 x 10000)") },
         async run(ed, a) { const l = ed.dodgeBurnLayer({ grey: !!a.grey }); if (!l) throw new Error(ed.status); return layerSummary(ed, l); },
     },
+    set_variant: {
+        description: "Show another variant of a result layer with variants (list_layers' variants): index (1-based, its place in the set) or step (+1 the next, -1 the previous, wrapping), or pass a hidden variant's id as layer alone to show that one. The shown variant is the one in the picture, in exports and in the layer panel's row; switches in a row on one layer are one undo step. Answers the shown variant's layer summary, variant { set, index, count } and status. Refused on a layer without variants and on a locked one.",
+        params: { layer: P.layer("the result layer (its row) or one of its variants' ids"), index: P.int("the variant to show, 1-based"), step: P.int("+1 next, -1 previous (wrapping)", { enum: [1, -1] }) },
+        async run(ed, a) {
+            const l = findLayer(ed, a.layer, { hidden: true });
+            if (!l.vset) throw new Error(`layer ${l.name} has no variants`);
+            const n = ed.variantMembers(l).length;
+            let arg;
+            if (a.index != null && a.index !== "") {
+                const k = Math.round(+a.index);
+                if (!ed.variantMembers(l).some((m) => m.vno === k)) throw new Error(`layer ${ed.variantRow(l).name} has no variant ${a.index} (its variants: ${ed.variantMembers(l).map((m) => m.vno).join(", ")})`);
+                arg = k;
+            } else if (a.step != null && a.step !== "") arg = { step: +a.step < 0 ? -1 : 1 };
+            else if (!l.vshown) arg = l;
+            else throw new Error(`give index (1 to ${n}) or step, or a hidden variant's id as layer`);
+            const shown = ed.showVariant(l, arg);
+            if (!shown) throw new Error(ed.status || "the variant was not shown");
+            return { ...layerSummary(ed, shown), variant: variantOf(ed, shown), status: ed.status };
+        },
+    },
+    edit_variants: {
+        destructive: true,
+        description: "Change a result layer's variants, one undo step each. remove: discard the shown variant (or index, or the hidden variant whose id is layer); the next lower one is shown, and the last one left is a plain layer. keep: keep only the shown variant, the others discarded. split: every variant a layer of its own where it is (the hidden ones stay hidden). join: two or more result layers (layers, with layer too when given) become one layer with them as variants, the topmost shown. Refused on a locked layer. Answers the row's summary afterwards (layer; null when nothing is left of it), variant, layers (the rows) and status.",
+        params: { layer: P.layer("the result layer (its row) or one of its variants' ids", { default: "" }), action: P.enum("what to do", ["remove", "keep", "split", "join"]), index: P.int("remove: the variant to discard, 1-based (the shown one when left out)"), layers: { type: "array", items: { type: "string" }, description: "join: the result layers to join (two or more; ids, names or unique name fragments)" } },
+        async run(ed, a) {
+            const act = String(a.action || "");
+            if (act === "join") {
+                const keys = [...(a.layer ? [a.layer] : []), ...(Array.isArray(a.layers) ? a.layers : [])];
+                const ls = [...new Set(keys.map((x) => findLayer(ed, x, { allowActive: false, hidden: true })).map((l) => ed.variantRow(l) || l))];
+                if (ls.length < 2) throw new Error("join needs two or more result layers (layers)");
+                for (const l of ls) { if (l.kind !== "result" || (l.role && l.role !== "none")) throw new Error(`layer ${l.name} is not a result layer: only result layers become variants`); refuseLayer(ed, l); }
+                const set = ed.joinAsVariants(ls);
+                if (!set) throw new Error(ed.status || "the layers were not joined");
+                const row = ed.layers.find((l) => l.vset === set && l.vshown) || null;
+                return { action: act, layer: row ? layerSummary(ed, row) : null, variant: variantOf(ed, row), layers: rowsOf(ed).length, status: ed.status };
+            }
+            if (!["remove", "keep", "split"].includes(act)) throw new Error("action is remove, keep, split or join");
+            const l = findLayer(ed, a.layer, { hidden: true });
+            if (!l.vset) throw new Error(`layer ${l.name} has no variants`);
+            const row = ed.variantRow(l) || l;
+            refuseLayer(ed, row);
+            const before = ed.variantMembers(row);
+            let ok;
+            if (act === "remove") {
+                let member = l.vshown ? row : l;
+                if (a.index != null && a.index !== "") {
+                    member = ed.variantMembers(l).find((m) => m.vno === Math.round(+a.index)) || null;
+                    if (!member) throw new Error(`layer ${row.name} has no variant ${a.index} (its variants: ${ed.variantMembers(l).map((m) => m.vno).join(", ")})`);
+                }
+                ok = ed.discardVariant(row, member);
+            } else if (a.index != null && a.index !== "" || !l.vshown) {
+                throw new Error(`${act} works on the shown variant: set_variant shows another first`);
+            } else ok = act === "keep" ? ed.keepVariant(row) : ed.splitVariants(row);
+            if (!ok) throw new Error(ed.status || `${act} was refused`);
+            // the row afterwards: the set's shown member (remove, keep), the layer that was shown (split), or the last one
+            // left as a plain layer
+            const left = before.filter((m) => ed.layers.includes(m));
+            const after = left.find((m) => m.vset && m.vshown) || (left.includes(row) ? row : left[left.length - 1] || null);
+            return { action: act, layer: after ? layerSummary(ed, after) : null, variant: variantOf(ed, after), layers: rowsOf(ed).length, status: ed.status };
+        },
+    },
     duplicate_layer: { description: "Duplicate a layer (the copy sits above it).", params: { layer: P.layer() }, async run(ed, a) { const l = findLayer(ed, a.layer); const c = ed.duplicateLayer(l); if (!c) throw new Error(ed.status); return layerSummary(ed, c); } },
-    merge_down: { destructive: true, description: "Merge a layer into the one below it (into the base image if it is the lowest).", params: { layer: P.layer() }, async run(ed, a) { const l = findLayer(ed, a.layer); const n = ed.layers.length; await ed.mergeDown(l); if (ed.layers.length === n && ed.layers.includes(l)) throw new Error(ed.status); return { layers: ed.layers.map((x) => layerSummary(ed, x)), status: ed.status }; } },
+    merge_down: { destructive: true, description: "Merge a layer into the one below it (into the base image if it is the lowest).", params: { layer: P.layer() }, async run(ed, a) { const l = findLayer(ed, a.layer); const n = ed.layers.length; await ed.mergeDown(l); if (ed.layers.length === n && ed.layers.includes(l)) throw new Error(ed.status); return { layers: rowsOf(ed).map((x) => layerSummary(ed, x)), status: ed.status }; } },
     move_layer: {
         description: "Reorder a layer: to = up, down, top, bottom, or delta = ±n. A step goes past the next layer, into a group next to it or out of its own group at its end; top and bottom leave every group.",
         params: { layer: P.layer("", { required: true }), to: P.str("up, down, top or bottom", { enum: ["up", "down", "top", "bottom"] }), delta: P.int("steps up (positive) or down") },
@@ -100,7 +161,8 @@ export const LayerCommandsPart = {
                 const delta = a.to === "up" ? 1 : a.to === "down" ? -1 : Math.round(+a.delta || 0);
                 if (delta) ed.moveLayer(l.id, delta, { undo: true });
             }
-            return { index: ed.layers.indexOf(l), group: l.group || null, layers: ed.layers.map((x) => x.name) };
+            const rows = rowsOf(ed);   // the index counts rows, as layers and list_layers do (item 60; V6's review)
+            return { index: rows.indexOf(l), group: l.group || null, layers: rows.map((x) => x.name) };
         },
     },
     // axis x is the editor's "h" (left to right), y its "v": until 0.1.42 both reached the editor as a vertical flip

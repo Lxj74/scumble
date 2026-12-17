@@ -334,7 +334,44 @@ export const EditCommandsPart = {
             return { deleted: String(a.name), snapshots: ed.snapshots.map((x) => x.name) };
         },
     },
-    compare: { description: "Toggle the before / after split view.", params: { enabled: P.bool("on or off; toggles when omitted") }, async run(ed, a) { const want = a.enabled == null ? !ed.compare : !!a.enabled; if (want !== !!ed.compare) ed.toggleCompare(); return { compare: !!ed.compare, status: ed.status }; } },
+    compare: {
+        description: "The split view with a divider: two results (A left, B right), or the picture without a layer (left) and with it (right). a and b: two result layers or two variants of one (ids from list_layers' variants items; a hidden variant is drawn on its side); with a Compare of two results on, one of them replaces that side. layer: the picture without / with that layer (a layer with variants: its shown variant; not a reference or control layer). With none of them, enabled true starts a Compare of two results (the variant before the shown one and the shown one when the active layer has variants, else the two newest result layers), enabled false ends either kind, and left out toggles. split: the divider's place, 0.05 to 0.95 of the width (kept for the next Compare). Answers compare (whether one is drawn), mode (results or layer), a, b, layer, split, labels [left, right] and status; take a screenshot to see it.",
+        params: { enabled: P.bool("on or off; toggles when omitted"), a: P.str("the left side: a result layer or a variant's id"), b: P.str("the right side: a result layer or a variant's id"), layer: P.str("compare the picture without this layer (left) and with it (right)"), split: P.num("the divider's place, 0.05 to 0.95 of the width") },
+        async run(ed, a) {
+            const given = (v) => v != null && v !== "";
+            const result = (key) => {
+                const l = findLayer(ed, key, { allowActive: false, hidden: true });
+                if (l.kind !== "result") throw new Error(`layer ${l.name} is not a result layer: compare a and b take result layers or their variants (layer compares any layer without / with)`);
+                return l;
+            };
+            if (a.enabled === false) ed.endCompare();
+            else if (given(a.layer)) {
+                if (given(a.a) || given(a.b)) throw new Error("give layer (without / with) or a and b (two results), not both");
+                if (!ed.compareLayer(findLayer(ed, a.layer, { hidden: true }))) throw new Error(ed.status || "the Compare did not start");
+            } else if (given(a.a) || given(a.b)) {
+                const c = ed.compare && ed.compare.mode === "results" ? ed.compare : null;
+                const ia = given(a.a) ? result(a.a).id : c && c.a, ib = given(a.b) ? result(a.b).id : c && c.b;
+                if (!ia || !ib) throw new Error("give both a and b: two result layers, or two variants of one (list_layers' variants)");
+                if (ia === ib) throw new Error("a and b are the same layer");
+                if (!ed.compareResults(ia, ib)) throw new Error(ed.status || "the Compare did not start");
+            } else {
+                const on = ed.compareOn();
+                const want = a.enabled == null ? !on : !!a.enabled;
+                if (want && !on) { if (!ed.toggleCompare() && !ed.compareOn()) throw new Error(ed.status || "the Compare did not start"); }
+                else if (!want && on) ed.endCompare();
+            }
+            if (given(a.split)) {
+                const v = Math.min(0.95, Math.max(0.05, +a.split || 0.5));
+                if (ed.compare) ed.compare.split = v; else ed._compareSplit = v;
+                ed.draw();
+            }
+            const c = ed.compareOn() ? ed.compare : null;
+            return {
+                compare: !!c, mode: c ? c.mode : null, a: c && c.mode === "results" ? c.a : null, b: c && c.mode === "results" ? c.b : null,
+                layer: c && c.mode === "layer" ? c.id : null, split: c ? c.split : ed._compareSplit ?? 0.5, labels: c ? ed.compareLabels() : null, status: ed.status,
+            };
+        },
+    },
     extend_canvas: {
         destructive: true,
         needsImage: true, description: "Extend (positive) or crop (negative) the canvas on each side, in pixels. An extension bakes every visible layer into the base and fills the new border as set_crop's extendFill says (average color unless set); the new border is selected after it. generate: then run generate with the selected recipe on that border (outpainting), as the Canvas tool's Generate the new border does: refused before anything changes when no recipe can return a result, a run is going or no side grows; the result is an ordinary result layer, and it and the extend are an undo step each (the first undo takes the result back, the next the extend); no question is asked (generate asks none either); generated is generate's answer (layer, seed, prompt_sent, notes, ...). A generate that fails after the extend throws with that said (the extend stays, Ctrl+Z takes it back). timeout bounds the generate.",

@@ -42,6 +42,12 @@ default), and this gate starts and ends each of them itself (WM_CLOSE, or a kill
 U2. a_comfy_whole_picture_upscale_round_trips - (docs/PLAN_0_1_42.md U2) the whole picture upscaled 2x on the ComfyUI
     route (RTX Video Super Resolution, against stubs in the page: no server), saved, closed and opened: the size, the
     state, every layer's place and pixels, the base and the selection as before the save; the file read by zipfile.
+ V. a_variant_set_round_trips - (item 60 V1, docs/PLAN_VARIANTS.md §6.5) three result layers joined as one set with
+    variant 2 shown, under a plain layer: saved, closed, opened: getValue(), the order, the members (one shown, the
+    others hidden below it), every layer's pixels and the flatten equal; the header says version 3 with minReader 1;
+    the state with vset / vno / vshown stripped (an older reader) restores as plain layers with one result shown and
+    the same picture; a damaged set (every member shown, gaps in vno, one member moved to the top) loads repaired.
+    `--only variants` runs it alone.
  C. clean_up_keeps_what_undo_brings_back - (review 2026-11-07 documents/D2+canvas-c/F1, and its review) two layers
     with a mask and one without, a text layer in a user font and then another, one layer deleted, then a flatten; on
     tiles a second document whose layer and base only a named snapshot holds (a flatten since), and a third whose text
@@ -463,6 +469,84 @@ await host.saveDocument(ed, { path: G.collidePath });
 const s = await snap(ed, null, { glb: false });
 shell.closeDocument(ed, { force: true });
 return s;
+"""
+
+# ---- V: a variant set (item 60, docs/PLAN_VARIANTS.md §6.5) ------------------------------------------------------------
+
+VARIANTS_SAVE = """
+let ed = shell.newDocument(); shell.activate(ed);
+await must("load_image", { path: G.dir + "/photo.png" });
+ed = host.editor;
+await settle(ed);
+// three result layers of other pixels at other places, joined as one set, variant 2 shown; a plain layer above
+const pics = ["same.png", "same_other.png", "img.png"];
+for (let i = 0; i < 3; i++) await must("add_image_layer", { path: G.dir + "/" + pics[i], x: 40 + 20 * i, y: 30 + 10 * i });
+const members = ed.layers.slice(-3);
+for (const l of members) l.kind = "result";
+await must("add_image_layer", { path: G.dir + "/same.png", x: 300, y: 200 });
+const set = ed.joinAsVariants(members);
+if (!set) throw new Error("join refused: " + ed.status);
+const shown = ed.showVariant(ed.layers.find((l) => l.vset === set && l.vshown), 2);
+if (!shown || shown.vno !== 2) throw new Error("the switch to variant 2 failed: " + ed.status);
+await ed.syncLayers();
+const s0 = await snap(ed, null, { glb: false });
+const r = await host.saveDocument(ed, { path: G.varPath });
+const s1 = await snap(ed, null, { glb: false });
+shell.closeDocument(ed, { force: true });
+await wait(300);
+const o = await host.openDocument(G.varPath);
+ed = o.editor;
+await settle(ed);
+G.varId = ed.node.id;
+const s2 = await snap(ed, null, { glb: false });
+const problems = [];
+if (s2.state !== s1.state) problems.push("getValue() differs after the open");
+const ids = (s) => s.layers.map((l) => l.id).join(",");
+if (ids(s2) !== ids(s0)) problems.push("layer order " + ids(s2) + " vs " + ids(s0));
+for (const l of s0.layers) {
+    const q = s2.layers.find((x) => x.id === l.id);
+    if (!q || q.px !== l.px) problems.push(l.name + ": pixels differ after the open");
+}
+if (s2.flat !== s0.flat) problems.push("the flatten differs after the open");
+const st = JSON.parse(s2.state);
+const ms = st.layers.filter((l) => l.vset);
+const want = members.map((l) => l.id);
+if (ms.length !== 3 || ms.some((l) => l.vset !== set) || !ms.every((l) => want.includes(l.id))) problems.push("members " + JSON.stringify(ms.map((l) => [l.id, l.vset, l.vno])));
+if (ms.filter((l) => l.vshown).length !== 1 || !ms.find((l) => l.vshown && l.vno === 2)) problems.push("not variant 2 shown: " + JSON.stringify(ms.map((l) => [l.vno, !!l.vshown, l.visible])));
+if (ms.some((l) => !l.vshown && l.visible !== false)) problems.push("a hidden member is visible");
+if (ms.map((l) => l.vno).join(",") !== "1,3,2") problems.push("the block is not hidden 1, 3 under the shown 2: " + ms.map((l) => l.vno).join(","));
+if (ed.rowLayers().length !== ed.layers.length - 2) problems.push("rows " + ed.rowLayers().length + " of " + ed.layers.length + " layers");
+// an older reader's view: the three fields stripped, the state restored as the autosave restores it
+const old = JSON.parse(s1.state);
+for (const l of old.layers) { delete l.vset; delete l.vno; delete l.vshown; }
+const id = host.nextId++;
+await host.restore(JSON.stringify({ version: 2, active: id, nextId: host.nextId, docs: [{ id, state: JSON.stringify(old) }] }));
+const sc = ed4(id);
+await settle(sc);
+const s3 = await snap(sc, null, { glb: false });
+if (ids(s3) !== ids(s0)) problems.push("the older reader's order " + ids(s3));
+if (s3.flat !== s0.flat) problems.push("the older reader's picture differs");
+if (sc.layers.some((l) => l.vset)) problems.push("the older reader's view has a set");
+if (sc.layers.filter((l) => l.kind === "result" && l.visible).length !== 1) problems.push("the older reader shows " + sc.layers.filter((l) => l.kind === "result" && l.visible).length + " result layers");
+shell.closeDocument(sc, { force: true });
+// a damaged set (a hand-made file): every member shown, vno with gaps, one member moved to the top of the stack; the
+// load repairs it (normalizeVariants once holdGroups ends): one shown (the topmost), vno 1..3, the block together
+const bad = JSON.parse(s1.state);
+const bm = bad.layers.filter((l) => l.vset);
+bm.forEach((l, k) => { l.vshown = true; l.visible = true; l.vno = [5, 9, 7][k]; });
+bad.layers.splice(bad.layers.indexOf(bm[0]), 1);
+bad.layers.push(bm[0]);
+const id2 = host.nextId++;
+await host.restore(JSON.stringify({ version: 2, active: id2, nextId: host.nextId, docs: [{ id: id2, state: JSON.stringify(bad) }] }));
+const dm = ed4(id2);
+await settle(dm);
+const got = dm.layers.filter((l) => l.vset);
+const top = dm.layers.length - 1;
+if (got.length !== 3 || got.filter((l) => l.vshown).length !== 1 || !dm.layers[top].vshown || dm.layers[top].id !== bm[0].id) problems.push("the damaged set is not repaired to one shown member on top: " + JSON.stringify(dm.layers.map((l) => [l.id, l.vno, !!l.vshown, l.visible])));
+else if (got.map((l) => dm.layers.indexOf(l)).join(",") !== [top - 2, top - 1, top].join(",") || got.some((l) => !l.vshown && l.visible !== false) || got.map((l) => l.vno).sort().join(",") !== "1,2,3") problems.push("the damaged set's block, visibility or numbers: " + JSON.stringify(dm.layers.map((l) => [l.id, l.vno, !!l.vshown, l.visible])));
+shell.closeDocument(dm, { force: true });
+shell.closeDocument(ed, { force: true });
+return { problems, bytes: r.bytes, set, layers: s2.layers.length };
 """
 
 # ---- steps 5 to 8: the large document -----------------------------------------------------------------------------
@@ -1340,8 +1424,9 @@ class Gate:
         for p in (prof_a, prof_b):
             shutil.rmtree(p, ignore_errors=True)
             os.makedirs(p, exist_ok=True)
-        every, collide, big, up = (os.path.join(docs, n) for n in ("every.scumble", "collide.scumble", "big.scumble", "upscaled.scumble"))
-        paths = dict(dir=self.fwd(inp), everyPath=self.fwd(every), collidePath=self.fwd(collide), bigPath=self.fwd(big), upPath=self.fwd(up))
+        every, collide, big, up, var = (os.path.join(docs, n) for n in ("every.scumble", "collide.scumble", "big.scumble", "upscaled.scumble", "variants.scumble"))
+        paths = dict(dir=self.fwd(inp), everyPath=self.fwd(every), collidePath=self.fwd(collide), bigPath=self.fwd(big), upPath=self.fwd(up), varPath=self.fwd(var))
+        self.var = var
         state = {}
         g = self.guarded
         if a.only:
@@ -1352,10 +1437,12 @@ class Gate:
                 for name in a.only:
                     if name == "clean_up":
                         await g("clean_up_keeps_what_undo_brings_back", A, self.step_cleanup(A, prof_a, docs))
+                    elif name == "variants":
+                        await g("a_variant_set_round_trips", A, self.step_variants(A, prof_a))
                     elif name == "content_names":
                         await g("same_named_uploads_get_content_hashes_and_old_plain_names_run", A, self.step_content_names(A, prof_a, docs, inp))
                     else:
-                        self.step(name, False, "no such step for --only (clean_up, content_names)")
+                        self.step(name, False, "no such step for --only (clean_up, content_names, variants)")
                 await A.close()
             except Exception as err:  # noqa: BLE001
                 self.step("gate", False, str(err)[:1500])
@@ -1380,6 +1467,7 @@ class Gate:
             shutil.copyfile(os.path.join(inp, "same.png"), os.path.join(mdir_a, "same.png"))
             state["collide"] = await A.ev(BUILD_COLLIDE)
             self.note(f"collide.scumble saved ({time.time() - t:.1f} s)")
+            await g("a_variant_set_round_trips", A, self.step_variants(A, prof_a))
             await g("newer_documents", A, self.step11(A, prof_a, every, docs, inp))
             await g("a_comfy_whole_picture_upscale_round_trips", A, self.step_upscale(A, up))
             await g("clean_up_keeps_what_undo_brings_back", A, self.step_cleanup(A, prof_a, docs))
@@ -1475,6 +1563,20 @@ class Gate:
                   f"{saved['bytes'] / 1024:.0f} KB, {saved['entries']} entries, written in {saved['ms']} ms (save {saved['wall']} ms, open {opened['wall']} ms); "
                   f"state, {len(opened['snap']['layers'])} layers, masks, selection and flatten equal to the restore of the saved state; "
                   f"against the live document, partly transparent pixels one level off: {live}; zipfile clean; glb.edit {glb}", t)
+
+    async def step_variants(self, A, prof):
+        """item 60 V1: a variant set saved, closed and opened; the header's version 3; an older reader's view."""
+        t = time.time()
+        r = await A.ev(VARIANTS_SAVE)
+        problems = list(r["problems"])
+        zp, header, _entries = zip_check(self.var, prof)
+        problems += ["zip: " + p for p in zp]
+        if header.get("version") != 3 or header.get("minReader") != 1:
+            problems.append("header version %r minReader %r (want 3 and not raised)" % (header.get("version"), header.get("minReader")))
+        self.step("a_variant_set_round_trips", not problems, "; ".join(problems[:8]) if problems else
+                  f"a set of three (variant 2 shown) under a plain layer, {r['layers']} layers, {r['bytes'] / 1024:.0f} KB: state, order, members, "
+                  f"pixels and the flatten equal after the open; header version 3, minReader {header.get('minReader')}; the fields stripped (an older reader) "
+                  f"open as plain layers, one result shown, the same picture", t)
 
     async def step_upscale(self, A, up):
         """docs/PLAN_0_1_42.md U2: the whole picture on a ComfyUI upscaler (stubbed), then saved, closed and opened."""
@@ -2116,7 +2218,7 @@ def main():
     p.add_argument("--big", default="6000x4000", help="the noise picture of the slow saves (steps 5 to 8)")
     p.add_argument("--no-node", action="store_true", help="skip tools/document_test.js (a mutation round checks the app steps alone)")
     p.add_argument("--keep", action="store_true", help="keep the profiles and documents after a pass (they are always kept after a failure)")
-    p.add_argument("--only", default="", help="comma list of app steps to run alone in a first profile (a mutation round): clean_up")
+    p.add_argument("--only", default="", help="comma list of app steps to run alone in a first profile (a mutation round): clean_up, content_names, variants")
     args = p.parse_args()
     args.only = [s for s in args.only.split(",") if s]
     args.big = [int(v) for v in args.big.lower().split("x")]
