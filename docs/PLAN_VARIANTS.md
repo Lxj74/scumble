@@ -842,5 +842,57 @@ runs it fifth): `rows_in_list_layers_status_and_plugins`, `hidden_variant_refuse
 `variants_policy_rows` (17 rows) and `a_hidden_variant_id_resolves_to_itself`. **Gates** (`v5t`, tiles, `--offline`): `mcp commands assistant mcpb variants lint
 types` green (`commands` green again since the fix: `v5fix`); `lint` 0 errors (its 26 warnings are older). Not run: the
 canvas backend (no pixel path changed), the exe.
-**Next:** V6 (docs, the 15k look, the review).
+**V6, 2026-12-17 (branch `variants`), the docs, the 15k look, the review.** **Docs** (`978eea31`): `docs/MANUAL.md` the
+chapters *Variants of a result* (slug `variants`: the landing, *Same area again*, Shift+Generate / Ctrl+Shift+Enter, the
+Count, the row and its keys, the shared and own fields, the row menu, the operations on the row, the history marks,
+exports, memory, agents) and *Compare* (slug `compare`, both modes; there was no Compare text before), first-edit's
+"Generate again" line, the shortcuts chapter (Alt+, / Alt+., Escape ends a Compare, Ctrl+Shift+Enter;
+`tools/manual_test.js` PASS; `manual_sync.js` not run, the release does it); README's line under the colour match;
+`docs/TESTING.md` the gate's five files; `docs/DOCUMENTS.md` the history's `sel`; CLAUDE.md's gate list (`minimax
+compatimage commands_doc node` were missing). **The 15k look** (`docs/measurements/variants_2026-12-17/`, a dev
+instance on 9571, eight 3,000 x 3,000 variants joined over a 15,000 px base): on tiles the eight layers cost 320 MB of
+arena (288 MB of pixels), the set and 16 switches nothing more; a switch 6 ms, its frame 22 ms at fit and at 1:1 (a
+plain redraw after a change of the layer 28-29 ms), one undo step for the switches; on canvases 1:1 the frame 281 ms,
+below the 332 ms any redraw of that view costs there, the switch call itself 51 ms at 1:1 (not looked into: the canvas
+backend is the escape hatch). **The review** (three reviewer agents, each on its own files: the compositor and the
+walks; the landing, count and reservations; the row, the operations, Compare and MCP; every finding checked against
+the code, `d3a44360`): (1) **two areas with one crop box joined** (the crop grows a small selection to the model's
+least size and clamps it to the picture, so two blemishes near a corner share a box, and the second hid the first):
+the history entry keeps the selection's bounds (`sel`, written at the landing from the plan's `sel`, saved with the
+history, moved by `mapExtras`' rectangle maps, dropped by a straighten), `variantTarget` joins only when the selections
+overlap by half of the smaller (`sameArea`; an entry without `sel` lets the box decide alone, as before), and the
+reservation's key holds the selection (Each area's areas with one crop are two sets now); (2) **the tiles program's
+filter steps ran without `omit`**: a filter with whole-picture statistics (Normalise, Haze, Dehaze, Relight) above a
+set normalised the variant's crop with the old variant in it; `holdStack` keeps `omit` on the held stack and the band
+loop holds it in `_omit` around `bandFilter` (the editor step's new Normalise filter; the mutant without the hold red,
+`readBoxBytes` 240,000 bytes off); (3) **the assistant's `merge_down` of a set's row was AUTO** when the chat owned the
+row and the layer below, though merge down drops the hidden variants, the user's included: AUTO only when the chat made
+every one; a counted `generate` now names every landed variant as the chat's (`withVariantIds`, `idsNamedBy`), so its
+own sets no longer ask; (4) **a landing cancelled a transform of its target not applied yet**: it is a layer of its own
+then, with "X was being transformed"; (5) a discard of the active shown variant left no active layer (the check ran
+after `dropVariantRefs` had cleared it); (6) Compare did not follow a variant that landed (`compareFollow` from
+`landAsVariant`), and in a set of two a step put A's variant on both sides (the sides change places); (7) a hidden
+member kept its own opacity and blend mode, so a Compare side drew it unlike the row: `normalizeVariants` hands the
+row's on (rule 4 grows); (8) a layer clipped to a set vanished on a Compare side drawing a hidden member: `clipBaseOf`
+takes the side's member as the base while `compareShow` is a member of the base's set (all walks ask it); (9) a second
+click (Ctrl+Enter, an agent) while a local count was still sending took its seeds and its Cancel: refused while
+`_countRun` is on; with a fixed seed the field goes back to the count's first after it (it was left at run n's, so the
+next click paid for a duplicate); (10) a reservation's recorded layer locked or no longer a result since is not left out
+of the next run's crop; a plain target that an earlier landing of the click made a set resolves to its row (its match
+was copied from a hidden member); `move_layer`'s `index` counts rows. **Decided unattended:** "the same area" is the
+crop box and an overlap of half of the smaller selection (Q1 had said the box alone; the review's case is ordinary
+retouching); a fixed seed restores the count's first. **Not fixed** (left as they are): a stroke held on the target
+when a variant lands ends in the now-hidden member (nothing lost; a switch shows it); a reservation whose prompt
+ComfyUI lost is never expired (harmless since `a166bf6c`); `normalizeVariants` electing a shown member that failed to
+load leaves the row hidden (nothing lost). **Tests:** `variants_test.js` (62 checks: `sameArea`, the target with `sel`,
+two reservations, normalize's opacity / blend), `variants_row_test.py` `review_discard_landing_and_compare_follow`, the
+editor step `a_pass_without_a_layer_equals_the_picture_with_it_hidden` with a Normalise filter, `assistant_test.js`
+three `merge_down` rows and `a_counted_generate_names_every_variant`. **Gates** (`v6`, both backends, sequential, never
+sharded, `--offline`): `lint types variants editor document docux groups clip layered export composite pixels generate
+areas mcp commands` all green on tiles (`v6-tiles`, `v6-tiles-serial`); on canvases everything green but `editor`, whose
+omit step failed in its Compare part: the step's new Normalise filter (added for fix 2) answered that part, which sets
+`compareShow` by hand without `withCompareSide`'s version bumps, from the pass before (a test artifact; a real Compare
+bumps); the filter is removed before that part, the step green on both backends (`v6c1`, `v6t1`), then the whole
+`editor` gate on canvases again, green, 154 of 154 steps (`v6-canvas-editor`). Not run: the exe (the release does it).
+**Item 60 is built: merge `variants` into `main` with 0.1.65.**
 

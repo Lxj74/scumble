@@ -11924,7 +11924,7 @@ try {
     const F = await run("add_filter", { type: "blur", params: { radius: 3 }, doc: d.id });
     // V6's review: a filter that reads the statistics of the whole picture below it (Normalise) leaves the layer out too,
     // on the tiles program path as well (its band steps run outside any walk)
-    await run("add_filter", { type: "normalize", params: { mode: "all", amount: 100 }, doc: d.id });
+    const NF = await run("add_filter", { type: "normalize", params: { mode: "all", amount: 100 }, doc: d.id });
     const box = [40, 30, 360, 280];
     const bw = box[2] - box[0], bh = box[3] - box[1];
     const bytesOf = (c) => c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data.slice();
@@ -11970,6 +11970,9 @@ try {
     out.filter = F && F.id ? true : F;
     // Compare's side, through the same rule: the side's result is drawn even while it is hidden, every other result
     // layer is not (two plain results); with `compareLocal` (two variants of one set) only the set's other members are not
+    // the Compare part below sets compareShow by hand, without withCompareSide's version bumps, so a filter with
+    // whole-picture statistics would answer from the pass before: the Normalise filter goes first
+    await run("remove_layer", { layer: NF.id, doc: d.id });
     const B = await run("add_paint_layer", { name: "Other result", doc: d.id });
     await run("draw_shape", { kind: "rectangle", x: 280, y: 60, w: 120, h: 150, fill_color: "#2050ff", layer: B.id, doc: d.id });
     const la = ed.layers.find((l) => l.id === A.id), lb = ed.layers.find((l) => l.id === B.id), lm = ed.layers.find((l) => l.id === M.id);

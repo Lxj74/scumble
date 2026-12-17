@@ -413,8 +413,12 @@ planning it. A new item gets its number and a few lines here; its research goes 
   rows in `list_layers` / `status` / the plugin API, `findLayer` refuses a hidden variant's id but in `set_variant`,
   `edit_variants`, `compare`; `compare`'s two modes, `each_area`'s `variant`; the assistant's rows; 137 tools; gate
   `variants` runs `tools/variants_mcp_test.py` too; and the fix of the `commands` gate's `refs_over_cap`, `a166bf6c`: a
-  reservation whose recorded layer is gone starts again silently; §13); next V6 (docs, the 15k look, the review).
-  The release follows once the branch is merged into `main`.
+  reservation whose recorded layer is gone starts again silently; §13); **V6 done** (the manual's chapters *Variants of a
+  result* and *Compare*, README, TESTING.md; the 15k look, `docs/measurements/variants_2026-12-17/`: a switch 6 ms and its
+  frame 22 ms on tiles, the set costs nothing beyond its pixels; a review by three agents, ten findings fixed in
+  `d3a44360`, among them two areas with one crop box joining (the history's `sel` now), the tiles program's filter
+  statistics without `omit`, the assistant's unasked merge of a set; §13). **All sessions done: merge into `main` with
+  0.1.65.**
 - 64: a harmonization model against colour match: PCT-Net tested, not clearly better
   (`docs/research/harmonize_2026-11-16/`). **On hold**, stays on this list.
 - 70: `fitEdges` in Rust (K35). Parked, someday maybe: 15-25 ms to win on a standalone *Match edges*.
