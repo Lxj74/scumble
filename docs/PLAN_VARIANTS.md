@@ -1,6 +1,7 @@
 # Variants on a result layer, and Compare without / with a layer: the design plan (item 60)
 
-**Status: designed 2026-11-07 against `8689d49` (branch `wasm-kernels`), read-only: nothing built, nothing measured.**
+**Status: designed 2026-11-07 against `8689d49` (branch `wasm-kernels`), read-only: nothing built, nothing measured.
+Decided and started 2026-12-17 on the branch `variants` (§12: the answers to §10, and the count on Generate).**
 Line numbers are from that commit; `renderer/editor/inpaint_canvas.js` and `renderer/editor/host.js` will be split by
 item 56 before this is built (see §8), so grep the name before editing. Facts are **read** in the code unless marked
 **inferred**; every effort figure is inferred. The user's words (CLAUDE.md item 60, 2026-11-07): "another run on the
@@ -548,3 +549,35 @@ and a new generation on the layer adds more; the layer's mask is the selection's
 AI plugin keeps a strip of results per generation and applies one into a layer. Scumble's design differs where its own
 pieces decide: each variant keeps its own edge fit, colour match and mask, the history panel already lists every run, and
 Compare puts two variants (or a layer and the picture without it) side by side.
+
+## 12. Decided (the user, 2026-12-17) and the count on Generate
+
+The user asked (2026-12-17) for "mehrere inpaints rendern und dann das beste auswählen ... eine ebene kann mehrere
+seitliche ergebnisse haben wenn batch aktiv ist", was shown this plan with its §10 recommendations and the count below,
+and answered "ok, dann lass uns das noch bauen und dann machen wir nen release". So:
+
+- **Q1-Q20: the recommendations, as written in §10**, with one change: **Q8, the keys, are Alt+, and Alt+.**, not `,` /
+  `.`, because item 83 (`docs/PLAN_SHORTCUTS.md` §5.2, decided 2026-12-08) gave `,` / `.` to the brush size. Alt (not
+  AltGr, which arrives as Ctrl+Alt) with the comma and the period is free in the editor's key handler; V3 checks the
+  plugin keys and, on the Mac build, `inpaint_platform.js`.
+- **Q21: now**, on the branch `variants` (item 56's split is done, so the anchors of §1 are found again by name; the line
+  numbers above are stale). The branch merges into `main` before the next release, which carries it.
+- **New: the count (C).** A field *Count* (1-8, default 1) beside Generate, held per document in `genSettings.count`
+  (rides in `gen` like `gen.boxes`, no format row). One click with a count of n makes n runs on the same area, and all
+  of them land as variants of one layer (the first landing makes the set when there is no target yet, through the
+  reservation of §5.2 step 5, which then serves API runs too):
+  - **API recipes:** the n runs go one after another inside the click (one API run per document stays the rule,
+    `providerPending`); each gets its own seed where the recipe has one (the recipe's seed row, else the provider's
+    random); the status line counts "run 2 of 4"; the cost line, where a recipe shows one, says "x n"; Cancel stops the
+    run in flight and the ones not sent.
+  - **Recipes on the user's ComfyUI:** n prompts queued at once, each with its own seed (the seed row randomized per
+    prompt, as a repeated click does), all with the same reservation.
+  - **Each area:** n variants per area.
+  - **Not for:** Generate new, the upscale of a selection, the Realism Pass, relight, a key (§5.3): the count applies to
+    Generate on a selection only, and the field is hidden or ignored there.
+  - **With *Same area again* set to "a new layer"** (or Shift+Generate), a count of n gives n plain layers, as n clicks
+    would.
+  - **MCP:** `generate` takes `count` (1-8); its answer lists the landed members (`variants: [{ id, index, seed }]`).
+  - **Session C** comes after V2 (it needs the landing): about 0.5-1 day (inferred), Normal tier, steps in the
+    `variants` gate (an API count of 3 on the loopback provider: one set of three, three seeds sent; a local count of 3
+    on the stubbed queue: one set of three; Cancel after the first: one plain layer and no more requests).
