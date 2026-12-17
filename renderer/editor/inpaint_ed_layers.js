@@ -316,6 +316,8 @@ export class LayersPart {
             _relight: null, _bstats: null, _bstatsRun: null,
         };
         for (const k of LAYER_PENDING_KEYS) delete copy[k];   // an edit still in progress stays with the original
+        // a copy of a set's shown variant is a plain layer (item 60 §6.3): it would be a second shown member
+        delete copy.vset; delete copy.vno; delete copy.vshown;
         // the spread shares the pixels; the copy gets its own (the aliases are not enumerable, so they are installed again)
         if (layer.px) copy.px = layer.px.clone();
         if (layer.maskPx) copy.maskPx = layer.maskPx.clone();

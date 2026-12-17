@@ -52,6 +52,8 @@ export class PersistPart {
                 ...(l.alphaLock ? { alphaLock: true } : {}),
                 ...(l.clip ? { clip: true } : {}),
                 ...(l.group ? { group: l.group } : {}),
+                // a member of a variant set (item 60): an older reader shows the same picture, the hidden ones as hidden layers
+                ...(l.vset ? { vset: l.vset, vno: l.vno, ...(l.vshown ? { vshown: true } : {}) } : {}),
                 ...(l.kind === "filter" ? { filter: l.filter, params: l.params, lut: l.lut || null, plate: l.plate || null } : {}),
                 ...(l.kind === "text" && l.text ? { text: l.text } : {}),
                 ...(l.relightOf ? { relightOf: l.relightOf } : {}),
@@ -275,6 +277,8 @@ export class PersistPart {
                             match: l.match && typeof l.match === "object" ? { strength: +l.match.strength || 0, source: l.match.source === "underneath" ? "underneath" : "surroundings" } : { strength: 0, source: "surroundings" },
                             relightOf: l.relightOf || null,
                             ...(l.kind === "text" && l.text ? { text: { ...TEXT_DEFAULTS, ...l.text } } : {}),
+                            // normalizeVariants repairs the set once the load ends (holdGroups)
+                            ...(typeof l.vset === "string" && l.vset ? { vset: l.vset, vno: Number(l.vno) || 0, ...(l.vshown ? { vshown: true } : {}) } : {}),
                         }, this.pixels));
                         if (l.kind === "paint") this.paintCounter += 1;
                         if (l.kind === "text") this.textCounter = (this.textCounter || 0) + 1;

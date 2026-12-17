@@ -9,6 +9,7 @@ import { failKind } from "./inpaint_status.js";
 import { cpuDab, makeCanvas } from "./inpaint_consts.js";
 import { drawMesh } from "./inpaint_mesh.js";
 import { NO_PROGRAM } from "./inpaint_load.js";
+import { normalizeVariants } from "./variants.js";
 
 let InpaintEditor = null;
 
@@ -231,7 +232,8 @@ export class CompositePart {
      */
     normalizeGroups() {
         if (this.holdGroups > 0) return false;   // layers are still being added (a PSD opening, a state loading)
-        let changed = false;
+        // variant sets first (item 60, variants.js §4.2): their members take the shown one's group before the group rules
+        let changed = normalizeVariants(this.layers);
         if (!this.groups.length) {
             for (const l of this.layers) if (l.group) { l.group = null; changed = true; }
             if (this.activeGroupId) this.activeGroupId = null;

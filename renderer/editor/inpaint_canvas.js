@@ -71,6 +71,7 @@ import { ViewPart } from "./inpaint_ed_view.js";
 import { RefsPart } from "./inpaint_ed_refs.js";
 import { ShadowPart } from "./inpaint_ed_shadow.js";
 import { ScopePart } from "./inpaint_ed_scope.js";
+import { VariantsPart } from "./inpaint_ed_variants.js";
 
 // ---------------------------------------------------------------------------
 // the editor
@@ -1653,7 +1654,7 @@ Object.defineProperties(InpaintEditor.prototype, {
     _relightMarches: { get() { return this.relightState.marches; }, configurable: true },
 });
 
-installParts(InpaintEditor, [PanelsPart, LayersPart, HistoryPanelPart, TextPart, TipsPart, HealPart, LiquifyPart, ShapePart, SelectPart, StackPart, SegmentPart, MasksPart, GeometryPart, PointerPart, DepthPart, FiltersPart, HistoryPart, PersistPart, ExportPart, OpenPart, StrokesPart, DisplayPart, CompositePart, MatchPart, DrawPart, RelightPart, ChromePart, ViewPart, RefsPart, ShadowPart, ScopePart]);
+installParts(InpaintEditor, [PanelsPart, LayersPart, HistoryPanelPart, TextPart, TipsPart, HealPart, LiquifyPart, ShapePart, SelectPart, StackPart, SegmentPart, MasksPart, GeometryPart, PointerPart, DepthPart, FiltersPart, HistoryPart, PersistPart, ExportPart, OpenPart, StrokesPart, DisplayPart, CompositePart, MatchPart, DrawPart, RelightPart, ChromePart, ViewPart, RefsPart, ShadowPart, ScopePart, VariantsPart]);
 bindDisplay(InpaintEditor);
 bindComposite(InpaintEditor);
 bindExport(InpaintEditor);

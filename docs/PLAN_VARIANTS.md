@@ -611,4 +611,31 @@ over); then Compare's side against the picture with that result alone, and `comp
 mutants, each against a fresh instance, all killed by the step: the omit line, `cacheVersion` plain, `stackPlan`'s omit,
 `holdStack`'s stamp, the walk's `_omit` not held, the compare branch inverted, `compareLocal` ignored.
 `build_node.py --check`: only the known stale px files (the node is behind; no host member added).
-**Next: V1** (§8): `renderer/editor/variants.js` and the format.
+**V1, 2026-12-17 (branch `variants`).** `renderer/editor/variants.js` (pure, in `build_node.py` FILES):
+`normalizeVariants` (the six rules of §4.2 in the order 5, 1, 6, 2, 3 / 4, idempotent; `gather` puts the hidden members
+directly under the shown one in `vno` order), `switchVariant` (the shared fields of §4.3 handed on, the new one on top of
+the block), `variantAt` (`k` or `step`, wrapping), `joinVariants`, `splitVariants` (`nameOf` names the hidden ones by
+their history entry), `keepVariant`, `discardVariant` (the next lower shown, the next higher for the first; a set of one
+left becomes plain), `variantTarget` (§5.2 steps 1, 3, 4: boxes equal within half a pixel, entries with `xf` skipped, a
+hidden member's entry finds its row, `as` "variant" without a candidate takes the active result layer or refuses),
+`VariantReservations` (§5.2 step 5: `reserve` / `record` / `layerOf` / `settle`). The editor part
+`inpaint_ed_variants.js` `VariantsPart` (installed last): `rowLayers`, `isHiddenVariant`, `variantRow`, `variantMembers`,
+`variantInfo` (the §7 shape: `set`, `shown`, `count`, `items` with seed, mode, prompt), `newVariantSetId`, `variantBusy`
+(locked, a stroke held, a gesture), `showVariant` (one `layers` step per run of switches: the step carries
+`variantSet` / `variantGen`, merged while it is the top step and `historyGen` has not moved; an undo pops it, a redo's
+`pushOther` carries no mark), `joinAsVariants`, `splitVariants`, `keepVariant`, `discardVariant`, each one `layers` step.
+`normalizeGroups` runs `normalizeVariants` first (so members take the shown one's group before the group rules).
+`duplicateLayer` drops the three fields on the copy (taken from V3: a copy would have been a second shown member).
+**Format:** `getValue` writes `vset`, `vno`, `vshown`; `setValue` reads them on pixel layers; `FEATURES` row `variants`
+(since 0.1.65, `version` 3, no `minReader`), so `FORMAT_VERSION` is 3; `docs/DOCUMENTS.md` §4.1, §6.2 (the reader is 7,
+the note's "kept" is not true of layer fields), §8. **Tests:** `tools/variants_test.js` (56 checks; gate `variants`;
+`VARIANTS_MODULE` points it at a mutated copy), 13 mutants of the pure rules all killed; the `document` gate's step
+`a_variant_set_round_trips` (a set of three with variant 2 shown under a plain layer: saved, closed, opened, the state,
+order, members, pixels and flatten equal; header version 3 with minReader 1; the fields stripped open as plain layers with
+one result shown and the same picture; a damaged set loads repaired), five format mutants all killed (getValue's fields,
+its `vshown`, setValue's read, the FEATURES row, `normalizeGroups` without the sets). Gates `lint types variants document
+docux groups editor` green on both backends. `nodecopy` fails on the user's live node folder (`f7f278f`, the 0.1.57
+editor: its `js/host.js` lacks `vlmLoaded`, which the editor reads since 0.1.59; not V1's); the same build and
+`node_test` against a copy of `dist/node_ming` (`029744d`) pass, 68 host members, no member added.
+Not built in V1 (V3): the row in `renderLayers`, the operations of §6.3 beyond the four data ones (merge, stepLayer,
+solo, showAllLayers, setLayerRole), the keys. **Next: V2** (§8): landing as a variant.

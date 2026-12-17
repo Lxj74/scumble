@@ -145,6 +145,13 @@ const FEATURES = [
         test: (d) => layersOf(d).some((l) => l && l.kind === "filter" && l.filter === "surface"),
     },
     {
+        // variant sets (item 60, docs/PLAN_VARIANTS.md §6.5): an older reader shows the same picture (the hidden members
+        // are hidden layers) and its save makes them separate result layers, all pixels kept; it asks before saving over
+        id: "variants", since: "0.1.65", version: 3,
+        sample: { layers: [{ kind: "result", vset: "V1", vno: 1, vshown: true }, { kind: "result", vset: "V1", vno: 2, visible: false }] },
+        test: (d) => layersOf(d).some((l) => l && typeof l.vset === "string"),
+    },
+    {
         id: "relight", since: "0.1.47", reader: 6,
         sample: { layers: [{ kind: "filter", filter: "relight" }] },
         test: (d) => layersOf(d).some((l) => l && l.kind === "filter" && l.filter === "relight"),
