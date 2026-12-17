@@ -69,6 +69,7 @@ const PROVIDERS = {
     oxen: require("./oxen"),
     magnific: require("./magnific"),
     ideogram: require("./ideogram"),
+    compatimage: require("./compatimage"),   // any OpenAI-compatible image endpoint (issue #16); its Base URL in Settings
     comfyrouter: require("./comfyrouter"),   // no key row: the Comfy Cloud key (keyName)
     comfypartner: require("./comfypartner"), // no key row either: HY Image 3.5 through Comfy's Partner Node proxy
     anthropic: require("./anthropic"),   // key row only: prompt upsampling (llm.js)
@@ -81,6 +82,13 @@ const PROVIDERS = {
 };
 
 /** The name a provider's key is stored under: its own id, or the row it shares (Comfy Router uses Comfy Cloud's key). */
+/** A key row's Base URL field (an adapter with `baseField`, the OpenAI-compatible images row): its stored value. */
+function baseFieldOf(p) {
+    if (!p || !p.baseField) return null;
+    const s = settings.get()[p.baseField.setting] || {};
+    return { setting: p.baseField.setting, value: typeof s.base === "string" ? s.base : "", placeholder: p.baseField.placeholder || "" };
+}
+
 function keyNameOf(id, p) {
     return p && p.keyName ? p.keyName : id;
 }
@@ -91,7 +99,7 @@ function keyNameOf(id, p) {
  */
 function describeAll() {
     // loopback is the smoke test's own provider, compat has its own settings section (URL, model, key), inapp needs no key
-    return Object.entries(PROVIDERS).filter(([id]) => id !== "loopback" && id !== "compat" && id !== "inapp").map(([id, p]) => ({ id, label: p.label, keyUrl: p.keyUrl, keyHint: p.keyHint || "", key: keys.describe(keyNameOf(id, p)), balance: typeof p.balance === "function", sharesKey: p.keyName || null }));
+    return Object.entries(PROVIDERS).filter(([id]) => id !== "loopback" && id !== "compat" && id !== "inapp").map(([id, p]) => ({ id, label: p.label, keyUrl: p.keyUrl, keyHint: p.keyHint || "", key: keys.describe(keyNameOf(id, p)), balance: typeof p.balance === "function", sharesKey: p.keyName || null, base: baseFieldOf(p) }));
 }
 
 function toBuffer(v) {
@@ -259,7 +267,8 @@ async function edit(request, hooks = {}) {
     if (upscale && typeof p.upscale !== "function") throw new Error(`${p.label} has no upscaler in Scumble; pick another provider for this model.`);
     if (relight && typeof p.relight !== "function") throw new Error(`${p.label} has no relight endpoint in Scumble; pick another provider for this model.`);
     const verb = text ? "generate" : upscale ? "upscale" : relight ? "relight" : split ? "layers" : "edit";
-    const key = p.needsKey === false ? "" : keys.get(keyNameOf(id, p));
+    // `keyOptional`: no key needed, but a stored one goes along (an OpenAI-compatible endpoint that asks for one)
+    const key = p.needsKey === false ? (p.keyOptional ? keys.get(keyNameOf(id, p)) || "" : "") : keys.get(keyNameOf(id, p));
     if (p.needsKey !== false && !key) throw new Error(noKeyText(p.label, keys.describe(keyNameOf(id, p)).stale));
     const given = (request.references || []).length;
     let req = {

@@ -3595,6 +3595,33 @@ inside a 200 included; the real size of the answer against `size`; the text of e
 edit keeps the crop's framing well enough for the stitch; how a key of the other console is refused. `tools/minimax_test.js`
 is the gate `minimax` (plain Node).
 
+### OpenAI-compatible images (`compatimage`)
+
+Any host that serves OpenAI's image shapes at an address the user types (issue #16: aggregators, self-hosted gateways,
+LiteLLM-style proxies): the recipe `openai_compatible_image`, `electron/main/providers/compatimage.js`. Written from the
+issue's description and OpenAI's `/images` reference; **not run against a real endpoint yet** (the issue's author offered
+to test).
+
+- **The key row.** "OpenAI-compatible images" in Settings › API providers, with a *Base URL* field
+  (`settings.compatimage.base`, e.g. `https://my-gateway.example.com/v1`). The address is only ever read from there
+  (`baseUrl()`), never from a recipe or a row, so an imported recipe cannot point the key elsewhere; it must be http or
+  https without user info, query or fragment (`cleanBase`), else a run is refused before anything is sent. The key is
+  optional (`needsKey: false`, `keyOptional: true` in `index.js`): without one no `Authorization` header goes out. The
+  recipe counts as ready once the Base URL is set (`providerKeyState`).
+- **The rows.** *Model* (`model`, free text, required), *Body* (`body`: JSON, Multipart), *Second picture* (`second`:
+  image2, image[], Off), *Pictures* (`format`: JPEG for opaque pictures, a picture with transparency stays PNG; or PNG),
+  *Size* (`size`: Not sent, or Crop's size as `"WxH"`).
+- **The protocol.** An edit is `POST {base}/images/edits`. JSON: `{ model, prompt, image: "data:image/...;base64,...",
+  image2? }`, or with image[] `image` as an array of data URIs (up to 16). Multipart: `image` and `image2` files, or
+  repeated `image[]` files as OpenAI's own API takes them. Generate new is `POST {base}/images/generations` with
+  `{ model, prompt, response_format: "b64_json" }`; with reference layers shown (and Second picture not Off) it goes to
+  `/images/edits` with the references alone. The answer's `data[0].b64_json` or `data[0].url` is read (a url is
+  downloaded without the key); the bytes' type is sniffed (PNG, JPEG, WebP). The POST waits up to 630 s; **no retry**.
+- **Not sent:** `n` (such hosts refuse it), a mask (the model renders the whole crop again and the stitch keeps the
+  selection), a seed, a negative prompt.
+- **Sizes.** `limits` 4096 a side, 4 MP, 16 px steps: the endpoint's own limits are unknown.
+- **Tests.** `tools/compatimage_test.js` (gate `compatimage`), a scripted endpoint.
+
 ### Comfy Router (`comfyrouter`)
 
 Comfy Router is Comfy's direct model API: `api.comfy.org` runs a partner model from its **own native request

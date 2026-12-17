@@ -4,6 +4,12 @@ What changed in each release, for the people who use Scumble. The release on Git
 the section for its version; `docs/` and the commit history hold the technical detail.
 ## Unreleased
 
+- **Any OpenAI-compatible image endpoint** (issue #16): the recipe *OpenAI-compatible image endpoint* sends to an
+  address you type in Settings › API providers (row *OpenAI-compatible images*, a key there only if your host asks for
+  one), with the model id in its *Model* row. The pictures go as data URIs in a JSON body or as files (*Body*), one
+  reference as `image2`, all pictures as one list, or none (*Second picture*); no `n` is sent; `b64_json` or a `url`
+  comes back. No mask: the whole crop is rendered again and your selection limits what lands. The address never comes
+  from a recipe, so an imported recipe cannot send your key elsewhere. Not run against a real endpoint yet.
 - **MiniMax M4 and M3.1 Flash** for the assistant and for prompt upsampling, on the MiniMax key you may already have
   for MiniMax-H3-Image (Settings › API providers, now named *MiniMax (Hailuo)*). Both see pictures and always think
   before they answer; the assistant asks for high effort, upsampling for low. An empty balance or a refused key says so

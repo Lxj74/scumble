@@ -94,6 +94,8 @@ function providerKeyState(r) {
     }
     if (!p) return r.provider === "loopback" ? { ok: true } : { ok: false, text: `unknown provider "${r.provider}"` };
     if (p.key && p.key.stale) return { ok: false, text: `the ${p.label} key was stored on another PC or Windows account: type it again in Settings (Ctrl+,) › API providers` };
+    // the OpenAI-compatible images row: the address is what it needs, the key is optional (issue #16)
+    if (p.base) return p.base.value ? { ok: true } : { ok: false, text: `no Base URL for ${p.label} yet: Settings (Ctrl+,) › API providers` };
     return p.key && p.key.set ? { ok: true } : { ok: false, text: `no ${p.label} key yet: Settings (Ctrl+,) › API providers` };
 }
 
@@ -372,6 +374,30 @@ async function renderProviders() {
         clear.type = "button"; clear.textContent = "Clear";
         clear.addEventListener("click", async () => { await window.scumble.keys.clear(p.id); await loadProviders(); await renderProviders(); selectRecipe(ui.recipe.value); host.refreshLLMs(); });
         row.appendChild(clear);
+        if (p.base) {
+            // the endpoint's address (the OpenAI-compatible images row, issue #16): stored in settings[p.base.setting].base,
+            // never in a recipe, so an imported recipe cannot point the key at another host. Main cleans it before a run
+            const bl = document.createElement("span");
+            bl.textContent = "Base URL";
+            bl.className = "shell-base-label";
+            const bu = document.createElement("input");
+            bu.type = "text"; bu.className = "shell-base-url"; bu.spellcheck = false; bu.autocomplete = "off";
+            bu.placeholder = p.base.placeholder || "https://.../v1"; bu.value = p.base.value || "";
+            bu.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); bu.blur(); } });
+            bu.addEventListener("change", async () => {
+                const v = bu.value.trim();
+                let ok = !v;
+                try { const u = new URL(v); ok = (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password && !u.search && !u.hash; } catch (_) { /* not a URL */ }
+                if (!ok) { state.textContent = "Base URL: an http or https address without user, query or fragment, for example " + (p.base.placeholder || "https://.../v1"); state.className = "shell-key-state shell-warn"; return; }
+                const patch = { [p.base.setting]: { ...((shellState.settings || {})[p.base.setting] || {}), base: v } };
+                await window.scumble.settings.set(patch);
+                if (shellState.settings) Object.assign(shellState.settings, patch);
+                await loadProviders();
+                await renderProviders();
+            });
+            row.appendChild(bl);
+            row.appendChild(bu);
+        }
         const state = document.createElement("span");
         const k = p.key || {};
         // a key stored on another PC or Windows account (DPAPI cannot read it here, keys.js stale): kept, never cleared

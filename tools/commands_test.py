@@ -1890,6 +1890,8 @@ for (const p of L.provider_keys) if (typeof p.key !== "boolean" || typeof p.id !
 // an API recipe: ready exactly when its chosen provider has its key, the same flag in keys and provider_keys
 for (const r of L.recipes.filter((x) => x.kind === "provider")) {
     if (!r.keys || Object.keys(r.keys).join() !== r.providers.join() || Object.values(r.keys).some((v) => typeof v !== "boolean")) throw new Error(r.id + " keys: " + JSON.stringify(r.keys));
+    // the OpenAI-compatible images row (issue #16): ready by its Base URL, the key is optional
+    if (r.provider === "compatimage") { if (!r.ready && !/Base URL/.test(r.reason)) throw new Error(r.id + "'s reason: " + r.reason); continue; }
     if (r.ready !== r.keys[r.provider]) throw new Error(r.id + ": ready " + r.ready + ", its provider's key " + r.keys[r.provider]);
     const pk = L.provider_keys.find((p) => p.id === r.provider);
     if (pk && pk.key !== r.ready) throw new Error(r.id + ": provider_keys says " + pk.key);

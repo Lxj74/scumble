@@ -95,6 +95,8 @@ body.shell-canvas-only #editor-host { position: fixed !important; inset: 0 !impo
 .shell-lm-row .shell-uses { color: var(--sc-ok, #7cc47f); font-size: 12px; white-space: nowrap; }
 .shell-lm-state { max-width: none; white-space: normal; overflow: visible; text-overflow: clip; margin: 6px 0 0; }
 .shell-provider input { width: 100%; background: var(--sc-field, #111); color: var(--sc-fg, #ddd); border: 1px solid var(--sc-line, #333); border-radius: var(--sc-radius, 3px); padding: 3px 6px; font: inherit; }
+.shell-provider .shell-base-label { grid-column: 1; color: var(--sc-muted, #888); font-size: 12px; }
+.shell-provider .shell-base-url { grid-column: 2 / -1; }
 .shell-provider .shell-key-state { grid-column: 1 / -1; color: var(--sc-muted, #888); font-size: 12px; }
 .shell-provider .shell-key-state.set { color: var(--sc-ok, #7cc47f); }
 .shell-recipe .shell-recipe-name { color: var(--sc-fg, #ddd); }

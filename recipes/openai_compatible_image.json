@@ -1,0 +1,55 @@
+{
+  "id": "openai_compatible_image",
+  "kind": "provider",
+  "name": "OpenAI-compatible image endpoint",
+  "family": "Custom",
+  "refs": { "name": "image {n}" },
+  "description": "Any image model behind an OpenAI-compatible images API at an address you set (an aggregator, a self-hosted gateway, a proxy). Set the Base URL and, if it asks for one, the key in Settings › API providers, and type the model id in the Model row. No mask: it renders the whole crop again and your selection limits what lands. Written from the OpenAI image API's shapes; not run against a real endpoint yet.",
+  "default": "compatimage",
+  "providers": {
+    "compatimage": {
+      "model": "",
+      "input": "edit",
+      "settings": [
+        {
+          "index": 1,
+          "key": "model",
+          "label": "Model",
+          "spec": ["STRING", { "default": "" }]
+        },
+        {
+          "index": 2,
+          "key": "body",
+          "label": "Body",
+          "spec": [["JSON", "Multipart"], { "default": "JSON" }]
+        },
+        {
+          "index": 3,
+          "key": "second",
+          "label": "Second picture",
+          "spec": [["image2", "image[]", "Off"], { "default": "image2" }]
+        },
+        {
+          "index": 4,
+          "key": "format",
+          "label": "Pictures",
+          "spec": [["JPEG", "PNG"], { "default": "JPEG" }]
+        },
+        {
+          "index": 5,
+          "key": "size",
+          "label": "Size",
+          "spec": [["Not sent", "Crop's size"], { "default": "Not sent" }]
+        }
+      ],
+      "limits": {
+        "max": 4096,
+        "min": 64,
+        "step": 16,
+        "pixels": 4194304
+      },
+      "text": { "refs": {} },
+      "note": "Sends to the Base URL you set in Settings › API providers (row \"OpenAI-compatible images\"), never to an address from a recipe; the key there is optional. Not run against a real endpoint yet. An edit is POST {base}/images/edits, Generate new POST {base}/images/generations (with reference layers shown, /images/edits with the references alone). Body JSON puts the pictures in the JSON body as data URIs; Multipart sends them as files, as OpenAI's own API takes them. Second picture image2 sends one reference layer (or Original) in a field image2 beside image; image[] sends every picture in one array (up to 16); Off sends the crop alone. Pictures JPEG sends opaque pictures as JPEG (a picture with transparency stays PNG). Size Crop's size adds size WxH; Not sent lets the endpoint pick. No n, no mask, no seed: the model renders the whole crop again and the stitch keeps your selection; for area-directed edits set Fill to green and Original on, and say \"fill the green area\". The answer's b64_json or url is read; a url is downloaded without your key. A request that fails is never sent again by itself."
+    }
+  }
+}
