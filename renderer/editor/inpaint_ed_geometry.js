@@ -854,10 +854,12 @@ export class GeometryPart {
             if (!h.xf && o) {
                 const b = xfBox(A, h.x, h.y, h.x + h.w, h.y + h.h);
                 [h.x, h.y, h.w, h.h] = [snapNum(b[0]), snapNum(b[1]), snapNum(b[2] - b[0]), snapNum(b[3] - b[1])];
+                if (Array.isArray(h.sel)) { const s = xfBox(A, h.sel[0], h.sel[1], h.sel[2], h.sel[3]); h.sel = [snapNum(s[0]), snapNum(s[1]), snapNum(s[2]), snapNum(s[3])]; }
                 const no = orientChain(h.orient, o);
                 if (orientIsUp(no)) delete h.orient; else h.orient = no;
                 continue;
             }
+            delete h.sel;   // a straighten: the box decides alone from here on (variants.js sameArea)
             const xf = snapXf(xfMul(A, placeXf(h)));
             const b = xfBox(xf, 0, 0, 1, 1);
             [h.x, h.y, h.w, h.h] = [snapNum(b[0]), snapNum(b[1]), snapNum(b[2] - b[0]), snapNum(b[3] - b[1])];

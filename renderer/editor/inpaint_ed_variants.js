@@ -230,8 +230,9 @@ export class VariantsPart {
         this.pushUndo({ kind: "layers", label: "Discard variant" });
         const r = discardVariant(this.layers, layer.vset, gone);
         if (!r) return false;
+        const wasActive = this.activeLayerId === r.removed.id;
         this.dropVariantRefs([r.removed]);
-        if (this.activeLayerId === r.removed.id) this.activeLayerId = r.shown ? r.shown.id : null;
+        if (wasActive) this.activeLayerId = r.shown ? r.shown.id : null;
         const left = r.shown && isMember(r.shown) ? membersOf(this.layers, r.shown.vset).length : 0;
         this.variantsChanged(`Variant discarded${r.shown ? `; ${r.shown.name} shows ${left ? `variant ${r.shown.vno} of ${left}` : "its last variant, a plain layer now"}` : ""}. Ctrl+Z takes it back.`);
         return true;
@@ -250,7 +251,8 @@ export class VariantsPart {
         try {
             let target = null, expected = false;
             if (v.set) { expected = true; target = shownOf(this.layers, v.set); }
-            if (!target && v.of) { expected = true; target = this.layers.find((l) => l.id === v.of && l !== layer) || null; }
+            // a plain target that an earlier landing of this click made a set: its row, the variant shown (V6's review)
+            if (!target && v.of) { expected = true; const o = this.layers.find((l) => l.id === v.of && l !== layer) || null; target = o ? rowOf(this.layers, o) : null; }
             // the reservation's recorded layer: when it is gone (deleted, or recorded by a run long ago whose prompt never
             // ended), nothing was asked of this run, so it lands as the box's first again, silently, and the next join it
             let stale = false;
@@ -269,8 +271,9 @@ export class VariantsPart {
             else if (!canBeMember(target)) why = `${target.name} is no longer a result layer`;
             else if (this.isLocked(target)) why = `${target.name} was locked during the run`;
             else if (!v.explicit && !sameBox([r.x || 0, r.y || 0, r.width || layer.w, r.height || layer.h], v.box)) why = `it landed at another box than ${target.name}`;
+            // a transform of the target not applied yet is the user's work: the run does not throw it away (V6's review)
+            else if (this.pending && this.pending.layer === target) why = `${target.name} was being transformed`;
             if (why) return { landedAs: "layer", note: `${layer.name} is a new layer: ${why}.`, row: layer, index: 0, count: 0 };
-            if (this.pending && this.pending.layer === target) this.cancelPending();
             if (!isMember(target)) {
                 target.vset = v.reserve && res && res.layerOf(v.reserve) === target.id ? v.reserve : this.newVariantSetId();
                 target.vno = 1;
@@ -284,6 +287,7 @@ export class VariantsPart {
             if (target.match) layer.match = { ...target.match };
             switchVariant(this.layers, layer);
             layer.visible = true;
+            this.compareFollow(target, layer);   // a Compare of the set (or without / with its row) follows the new one (V6's review)
             if (this.maskView && this.maskView.id === target.id) this.maskView = null;
             if (this.layerSel && this.layerSel.has(target.id)) { this.layerSel.delete(target.id); this.layerSel.add(layer.id); }
             this.activeLayerId = layer.id;

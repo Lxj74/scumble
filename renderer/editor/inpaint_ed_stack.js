@@ -230,6 +230,9 @@ export class StackPart {
         const version = this.cacheVersion(omit);   // a stack without some layers stamps its colour-match statistics as its own   // the clones' version: their statistics are stamped with it, whatever moves while the jobs run
         const held = this.holdStackNow(plan, { forRun });
         if (!held) return null;
+        // the layers the stack leaves out reach its filter steps too: a filter that reads the picture's statistics below
+        // it (Normalise, Haze, Relight) leaves them out as a region pass does (V6's review; bandFilter holds it)
+        if (omit && omit.length) held.omit = omit.slice();
         try { await this.stackMatches(held, { forRun, priority, group, version }); }
         catch (err) { held.release(); if (partsFailed(err)) return null; throw err; }
         return held;
@@ -475,7 +478,11 @@ export class StackPart {
                 const input = gpu || timed("upload", () => surfaceFromBytes(A, pw, ph));
                 if (!input) throw new Error(NO_PROGRAM);
                 gpu = input;
-                const out = timed("filter", () => this.bandFilter(st.filter, input, [px0, py0], prog.forRun, st.plain));
+                const omitBefore = this._omit;
+                if (prog.omit) this._omit = prog.omit;
+                let out;
+                try { out = timed("filter", () => this.bandFilter(st.filter, input, [px0, py0], prog.forRun, st.plain)); }
+                finally { this._omit = omitBefore; }
                 if (out === null) continue;   // a depth limit without a map over the picture: the layer shows nothing, the band stays
                 if (st.plain) { if (out !== input) free(input); gpu = out; continue; }
                 // at an opacity, in a blend mode or through a mask: the filtered band over the band it was made from

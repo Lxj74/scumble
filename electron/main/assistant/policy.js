@@ -143,8 +143,10 @@ const POLICY = {
         const target = layerOf(call, facts);
         const below = layerBelow(target, facts);
         if (!below) return ASK("merges the layer into the base image");
-        if (owns(call, facts) && facts.owned && facts.owned.has(below.id)) return AUTO();
-        return ASK("merges into a layer you made", card(call, facts, []));
+        // a set's row merges its shown variant and drops the hidden ones (item 60 V3): unasked only when the chat made them all
+        const hidden = variantIds(target).filter((id) => id !== (target && target.id));
+        if (owns(call, facts) && facts.owned && facts.owned.has(below.id) && hidden.every((id) => facts.owned.has(id))) return AUTO();
+        return ASK(hidden.length && !hidden.every((id) => facts.owned && facts.owned.has(id)) ? "merges a layer with variants you made (the hidden ones go)" : "merges into a layer you made", card(call, facts, []));
     },
 
     // docs/PLAN_0_1_42.md F2a: one undo step of the editor's own; on a layer the user made it changes that layer

@@ -22,6 +22,9 @@ export const HostQueuePart = {
      */
     async queueGenerate(editor, opts = {}) {
         // the Count beside Generate (item 60 C, host_variants.js): n runs on the same area, landing as variants of one layer
+        // a count still sending its runs owns the document's seed field and its count state: a second click (Ctrl+Enter,
+        // an agent) waits for it, or it would take the loop's seeds and its Cancel (V6's review)
+        if (editor._countRun) throw refusal(`Run ${editor._countRun.k || 1} of ${editor._countRun.n} of the count is still being sent: wait for it, or Cancel.`);
         const n = this.runCount(editor, opts);
         if (n > 1) return this.generateCount(editor, opts, n);
         editor.lastCount = null;

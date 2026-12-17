@@ -161,7 +161,8 @@ export const LayerCommandsPart = {
                 const delta = a.to === "up" ? 1 : a.to === "down" ? -1 : Math.round(+a.delta || 0);
                 if (delta) ed.moveLayer(l.id, delta, { undo: true });
             }
-            return { index: ed.layers.indexOf(l), group: l.group || null, layers: rowsOf(ed).map((x) => x.name) };
+            const rows = rowsOf(ed);   // the index counts rows, as layers and list_layers do (item 60; V6's review)
+            return { index: rows.indexOf(l), group: l.group || null, layers: rows.map((x) => x.name) };
         },
     },
     // axis x is the editor's "h" (left to right), y its "v": until 0.1.42 both reached the editor as a vertical flip

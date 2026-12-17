@@ -1618,6 +1618,10 @@ async function main() {
                 ["remove_layer", { layer: "Lv3" }, ["Lv1", "Lv2", "Lv3"], "auto"],
                 ["remove_layer", { layer: "Lv3" }, ["Lv3"], "ask"],
                 ["remove_layer", { layer: "Lmine2" }, ["Lmine2"], "auto"],
+                // V6's review: merge down of a set's row drops its hidden variants, so the chat must have made them all
+                ["merge_down", { layer: "Lv3" }, ["Lv3", "Lbase"], "ask"],
+                ["merge_down", { layer: "Lv3" }, ["Lv1", "Lv2", "Lv3", "Lbase"], "auto"],
+                ["merge_down", { layer: "Lmine2" }, ["Lmine2", "Lv3"], "auto"],
             ];
             const bad = [];
             for (const [name, args, owned, want] of vrows) {
@@ -1648,6 +1652,9 @@ async function main() {
                 _idsNamedBy("frequency_separation", { low: "F1", high: "F2" }),
                 _idsNamedBy("extend_canvas", { width: 10, generated: { layer: { id: "G1" } } }), _idsNamedBy("extend_canvas", { width: 10 }),
             ];
+            // V6's review: a generate with a count names every landed run, the hidden variants too
+            const gv = _idsNamedBy("generate", { layer: { id: "R3" }, variants: [{ id: "R1", index: 1 }, { id: "R2", index: 2 }, { id: "R3", index: 3 }] });
+            check("a_counted_generate_names_every_variant", ["R1", "R2", "R3"].every((id) => gv.includes(id)), JSON.stringify(gv));
             check("the_layers_a_shadow_a_wrap_a_separation_and_an_extend_made_are_named", JSON.stringify(got) === JSON.stringify([["S1"], ["D1"], ["P1"], ["W1"], ["F1", "F2"], ["G1"], []]), JSON.stringify(got));
         }
         {

@@ -120,6 +120,11 @@ export function normalizeVariants(layers) {
             const group = shown.group || null, clip = !!shown.clip;   // rule 4
             if ((l.group || null) !== group) { l.group = group; changed = true; }
             if (!!l.clip !== clip) { l.clip = clip; changed = true; }
+            // the row's opacity and blend mode on every member, so a Compare side that draws a hidden one draws it as the
+            // row would (V6's review); the switch hands them on as well
+            const op = shown.opacity ?? 1, bl = shown.blend || "normal";
+            if ((l.opacity ?? 1) !== op) { l.opacity = op; changed = true; }
+            if ((l.blend || "normal") !== bl) { l.blend = bl; changed = true; }
         }
         changed = gather(layers, set) || changed;
     }
@@ -246,12 +251,27 @@ export function sameBox(a, b) {
 }
 
 /**
+ * Two selections' bounds [x0, y0, x1, y1] are the same area: they overlap by at least half of the smaller one. Either
+ * missing (an entry from before 0.1.65, the node, an entry a straighten moved) counts as the same: the box decides alone.
+ * V6's review: a crop grows a small selection to the model's least size and clamps it to the picture, so two blemishes
+ * near one corner (or anything on a picture of 512 px) have one crop box; their selections tell them apart.
+ */
+export function sameArea(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length < 4 || b.length < 4) return true;
+    const area = (r) => Math.max(0, r[2] - r[0]) * Math.max(0, r[3] - r[1]);
+    const iw = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), ih = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+    const inter = iw > 0 && ih > 0 ? iw * ih : 0;
+    const small = Math.min(area(a), area(b));
+    return small > 0 ? inter >= small / 2 : true;
+}
+
+/**
  * Where a run on `box` lands (§5.2 steps 1, 3, 4). `as`: "variant" / "layer" from the click or the agent, else the
  * document's setting "auto" / "off". Candidates: rows of kind result, role none, not locked, with a history entry of a
- * member (or of the plain layer) whose box is `box` and that has no `xf`. The active row first, else the topmost.
+ * member (or of the plain layer) whose box is `box`, whose selection is `sel`'s area (`sameArea`) and that has no `xf`. The active row first, else the topmost.
  * Returns { target, set, of, explicit } (target null: a new layer) or { refused }.
  */
-export function variantTarget({ layers, history = [], box, activeId = null, isLocked = (l) => !!l.locked, as = "auto" }) {
+export function variantTarget({ layers, history = [], box, sel = null, activeId = null, isLocked = (l) => !!l.locked, as = "auto" }) {
     const none = { target: null, set: null, of: null, explicit: false };
     if (as === "layer" || as === "off") return none;
     const rows = rowLayers(layers);
@@ -262,7 +282,7 @@ export function variantTarget({ layers, history = [], box, activeId = null, isLo
     const boxed = new Set();
     for (const h of history) {
         if (!h || h.layerId == null || Array.isArray(h.xf)) continue;
-        if (sameBox([h.x, h.y, h.w, h.h], box)) boxed.add(h.layerId);
+        if (sameBox([h.x, h.y, h.w, h.h], box) && sameArea(h.sel, sel)) boxed.add(h.layerId);
     }
     const holds = (row) => (isMember(row) ? membersOf(layers, row.vset) : [row]).some((l) => boxed.has(l.id));
     const ok = (row) => canBeMember(row) && !isLocked(row) && holds(row);
@@ -284,11 +304,14 @@ export function variantTarget({ layers, history = [], box, activeId = null, isLo
 export class VariantReservations {
     constructor() { this.byKey = new Map(); this.byId = new Map(); }
 
-    static keyOf(box) { return box.map((v) => Math.round(Number(v))).join(","); }
+    static keyOf(box, sel = null) {
+        const k = box.map((v) => Math.round(Number(v))).join(",");
+        return Array.isArray(sel) && sel.length >= 4 ? k + "|" + sel.slice(0, 4).map((v) => Math.round(Number(v))).join(",") : k;
+    }
 
-    /** A set id for a run on `box`: the one still out for that box, else a new one from `makeId()`. */
-    reserve(box, makeId) {
-        const key = VariantReservations.keyOf(box);
+    /** A set id for a run on `box` (and the selection `sel`): the one still out for them, else a new one from `makeId()`. */
+    reserve(box, makeId, sel = null) {
+        const key = VariantReservations.keyOf(box, sel);
         let r = this.byKey.get(key);
         if (!r) {
             r = { id: makeId(), key, out: 0, layerId: null };

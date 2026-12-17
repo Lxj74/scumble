@@ -941,7 +941,10 @@ export class ViewPart {
         if (!c || !from || !to) return;
         if (c.mode === "layer") { if (c.id === from.id) c.id = to.id; return; }
         const la = this.layers.find((l) => l.id === c.a), lb = this.layers.find((l) => l.id === c.b);
-        if (la && lb && la.vset && la.vset === lb.vset && la.vset === to.vset) c.b = to.id;
+        if (!(la && lb && la.vset && la.vset === lb.vset && la.vset === to.vset)) return;
+        // a set of two: the step lands on A's variant, so the sides change places (never one variant on both, V6's review)
+        if (to.id === c.a) c.a = from.id;
+        c.b = to.id;
     }
 
     /** The variant a step lands on while two of its set are compared: never A's one, when there is another. */

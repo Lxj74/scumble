@@ -728,6 +728,8 @@ export class LayersPart {
                     refs: r.refs !== undefined ? r.refs : refsNow(),
                     seed: r.seed !== undefined ? r.seed : this.genSettings.seed, mode: r.mode !== undefined ? r.mode : this.genSettings.mode,
                     denoise: r.denoise !== undefined ? r.denoise : this.genSettings.denoise,
+                    // the selection's bounds at the click (item 60, V6's review): the next run is a variant only on its area
+                    ...(r.variant && Array.isArray(r.variant.sel) ? { sel: r.variant.sel.slice(0, 4) } : {}),
                     // what the host says of the run (the app: model, route, seconds); shown, never stored (getValue lists its fields)
                     via: r.via ? String(r.via) : null });
                 this.renderHistory();

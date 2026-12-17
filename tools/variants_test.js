@@ -165,6 +165,28 @@ function check(name, ok, detail = "") {
         check("target: as variant without a candidate takes the active result layer", t.target.id === "r1" && t.explicit);
         t = V.variantTarget({ layers, history: [], box, as: "variant", activeId: "p" });
         check("target: as variant on a paint layer is refused", typeof t.refused === "string" && !t.target);
+        // V6's review: one crop box, two selections apart (a small one grown to the model's least size): no target
+        const hs = [{ layerId: "r1", x: 0, y: 0, w: 512, h: 512, sel: [20, 20, 60, 60] }];
+        t = V.variantTarget({ layers, history: hs, box: [0, 0, 512, 512], sel: [90, 140, 130, 180] });
+        check("target: another area with the same crop box gives none", t.target === null);
+        t = V.variantTarget({ layers, history: hs, box: [0, 0, 512, 512], sel: [25, 22, 70, 64] });
+        check("target: the same area selected again joins", t.target && t.target.id === "r1");
+        t = V.variantTarget({ layers, history: [{ layerId: "r1", x: 0, y: 0, w: 512, h: 512 }], box: [0, 0, 512, 512], sel: [90, 140, 130, 180] });
+        check("target: an entry without sel, the box alone", t.target && t.target.id === "r1");
+        {
+            const c = [R("m1", { vset: "S", vno: 1, visible: false }), R("m2", { vset: "S", vno: 2, vshown: true, opacity: 0.4, blend: "multiply" })];
+            V.normalizeVariants(c);
+            check("normalize: a hidden member takes the row's opacity and blend mode", c[0].opacity === 0.4 && c[0].blend === "multiply" && c[0].visible === false && c[1].vshown, JSON.stringify(c.map((l) => [l.id, l.opacity, l.blend, l.visible])));
+        }
+        check("sameArea", V.sameArea([0, 0, 10, 10], [5, 0, 15, 10]) && !V.sameArea([0, 0, 10, 10], [6, 0, 16, 10]) && V.sameArea(null, [1, 1, 2, 2]) && V.sameArea([0, 0, 100, 100], [10, 10, 20, 20]));
+        {
+            const q2 = new V.VariantReservations();
+            let k = 0;
+            const a1 = q2.reserve([0, 0, 512, 512], () => "Q" + ++k, [20, 20, 60, 60]);
+            const a2 = q2.reserve([0, 0, 512, 512], () => "Q" + ++k, [90, 140, 130, 180]);
+            const a3 = q2.reserve([0, 0, 512, 512], () => "Q" + ++k, [20, 20, 60, 60]);
+            check("reservations: two areas with one crop box are two sets", a1 !== a2 && a1 === a3, [a1, a2, a3].join(" "));
+        }
         // a set: the box of any member's entry counts, the target is the row
         const sl = [R("base", { kind: "image" }), R("m1", { vset: "S", vno: 1, visible: false }), R("m2", { vset: "S", vno: 2, vshown: true })];
         t = V.variantTarget({ layers: sl, history: [{ layerId: "m1", x: 10, y: 20, w: 300, h: 200 }], box, activeId: "m1" });

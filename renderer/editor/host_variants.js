@@ -3,7 +3,7 @@
 // (`r.variant`, inpaint_ed_layers.js addResults). The node's host has none of this: its runs land as before (Q14).
 
 import { planBox, planFrame } from "./stitch.js";
-import { VariantReservations, membersOf, variantTarget } from "./variants.js";
+import { VariantReservations, canBeMember, membersOf, variantTarget } from "./variants.js";
 import { failKind, isCancel, refusal } from "./inpaint_status.js";
 import { randomSeed } from "./inpaint_backends.js";
 import { sameRecipe } from "./eacharea.js";
@@ -52,22 +52,27 @@ export const HostVariantsPart = {
         const want = as === "variant" || as === "layer" ? as : (editor.genSettings && editor.genSettings.variants === "off" ? "off" : "auto");
         if (want === "layer" || want === "off") return null;
         const box = this.variantBox(editor, area);
+        // the selection's own bounds: two areas with one crop box are told apart by them (V6's review)
+        const b = area ? area.bounds() : (typeof editor.getBounds === "function" ? editor.getBounds() : null);
+        const sel = Array.isArray(b) && b.length >= 4 ? b.slice(0, 4).map(Number) : null;
         const t = variantTarget({
-            layers: editor.layers, history: editor.history, box, activeId: editor.activeLayerId,
+            layers: editor.layers, history: editor.history, box, sel, activeId: editor.activeLayerId,
             isLocked: (l) => editor.isLocked(l), as: want,
         });
         if (t.refused) throw refusal(`${t.refused}.`);
         if (t.target) {
             const members = t.set ? membersOf(editor.layers, t.set) : [t.target];
-            return { set: t.set, of: t.of, box, reserve: null, explicit: !!t.explicit, omit: members.map((l) => l.id) };
+            return { set: t.set, of: t.of, box, sel, reserve: null, explicit: !!t.explicit, omit: members.map((l) => l.id) };
         }
         const res = editor._variantReserved || (editor._variantReserved = new VariantReservations());
-        const reserve = res.reserve(box, () => editor.newVariantSetId());
+        const reserve = res.reserve(box, () => editor.newVariantSetId(), sel);
         // a run before this one on the box has landed already: its layer is the target, left out of the crop as well
         const first = res.layerOf(reserve);
-        const firstLayer = first ? editor.layers.find((l) => l.id === first) : null;
+        // ... while it can still take a variant: a layer locked or turned into a reference since stays in the picture
+        const found = first ? editor.layers.find((l) => l.id === first) : null;
+        const firstLayer = found && canBeMember(found) && !editor.isLocked(found) ? found : null;
         const omit = firstLayer ? (firstLayer.vset ? membersOf(editor.layers, firstLayer.vset) : [firstLayer]).map((l) => l.id) : [];
-        return { set: null, of: null, box, reserve, explicit: false, omit };
+        return { set: null, of: null, box, sel, reserve, explicit: false, omit };
     },
 
     /**
@@ -157,6 +162,12 @@ export const HostVariantsPart = {
             }
         } finally {
             if (editor._countRun === seq) editor._countRun = null;
+            // a fixed seed goes back to the one the count started from, so the next click is not run n's seed again (a
+            // paid duplicate of the last variant) and the same click makes the same set (V6's review)
+            if (!random && n > 1 && this._editors.includes(editor)) {
+                editor.genSettings.seed = seed0;
+                if (editor.seedInput) editor.seedInput.value = seed0;
+            }
         }
         if (out.stopped === "closed" || !this._editors.includes(editor)) return last;
         const left = n - out.sent;

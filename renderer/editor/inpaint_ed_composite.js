@@ -131,7 +131,14 @@ export class CompositePart {
      */
     clipBaseOf(layer, i = this.layers.indexOf(layer)) {
         const b = this.clipTargetOf(layer, i);
-        return b && b.kind === "filter" ? null : b;
+        if (b && b.kind === "filter") return null;
+        // a layer clipped to a set clips to the row, so to every variant: a Compare side that draws another member of the
+        // set than the shown one (item 60 V4) is its base on that side (V6's review)
+        if (b && b.vset && this.compareShow && this.compareShow !== b.id) {
+            const cs = this.layers.find((l) => l.id === this.compareShow);
+            if (cs && cs.vset === b.vset) return cs;
+        }
+        return b;
     }
 
     // ---- groups as folders (PLAN_0_1_31 §6 step 5) ------------------------------------------------------------------

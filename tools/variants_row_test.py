@@ -382,6 +382,42 @@ if (L && L.png) {
 check(near(px, COLORS.green), "ORA: the row is the variant shown", px);
 return out;
 """),
+    # V6's review: a discard of the active shown variant leaves the newly shown one active; a landing never throws away a
+    # transform of its target not applied yet; a landing and a step in a Compare of the set keep two different sides
+    ("review_discard_landing_and_compare_follow", HELPERS + """
+await fresh();
+const s = mkSet();
+ed.activeLayerId = s.c.id;
+check(ed.discardVariant(s.c), "discard refused", ed.status);
+check(ed.activeLayerId === s.b.id, "the newly shown variant is not active", ed.activeLayerId);
+// a transform pending on the target: the landing is a layer of its own and the transform stays
+const t = mk("T", "red", [400, 300, 120, 100]);
+ed.activeLayerId = t.id; ed.startPending("rotate");
+check(ed.pending && ed.pending.layer === t, "no pending transform");
+const n1 = mk("N1", "green", [400, 300, 120, 100]);
+const r1 = ed.landAsVariant(n1, { variant: { of: t.id, box: [400, 300, 120, 100] }, x: 400, y: 300, width: 120, height: 100 });
+check(r1.landedAs === "layer" && /being transformed/.test(r1.note || ""), "the landing during a transform", r1);
+check(ed.pending && ed.pending.layer === t && !t.vset, "the transform was thrown away", { p: !!ed.pending, vset: t.vset });
+ed.cancelPending();
+// a Compare of two variants: a landing moves B to the new one, A stays
+const u = mk("U1", "red", [600, 50, 100, 100]), u2 = mk("U2", "green", [600, 50, 100, 100]);
+const set = ed.joinAsVariants([u, u2]);
+check(ed.compareVariants(byId(u2.id)), "compareVariants refused", ed.status);
+check(ed.compare.a === u.id && ed.compare.b === u2.id, "the sides", ed.compare);
+const n2 = mk("U3", "blue", [600, 50, 100, 100]);
+const r2 = ed.landAsVariant(n2, { variant: { set, box: [600, 50, 100, 100] }, x: 600, y: 50, width: 100, height: 100 });
+check(r2.landedAs === "variant", "the landing did not join", r2);
+check(ed.compare && ed.compare.a === u.id && ed.compare.b === n2.id, "B did not follow the landing", ed.compare);
+ed.endCompare({ quiet: true });
+// a set of two compared: a step changes the sides' places, never one variant on both
+const w1 = mk("W1", "red", [50, 350, 90, 90]), w2 = mk("W2", "green", [50, 350, 90, 90]);
+ed.joinAsVariants([w1, w2]);
+check(ed.compareVariants(byId(w2.id)), "compareVariants refused (two)", ed.status);
+ed.showVariant(byId(w2.id), { step: 1 });
+check(ed.compare.a !== ed.compare.b && ed.compare.a === w2.id && ed.compare.b === w1.id, "a set of two: the sides after a step", ed.compare);
+ed.endCompare({ quiet: true });
+return { ok: true };
+"""),
 ]
 
 CLEANUP = """

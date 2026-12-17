@@ -11922,6 +11922,9 @@ try {
     await run("draw_shape", { kind: "rectangle", x: 150, y: 110, w: 140, h: 120, fill_color: "#30c040", layer: M.id, doc: d.id });
     await run("set_layer", { layer: M.id, match: 100, match_source: "surroundings", doc: d.id });
     const F = await run("add_filter", { type: "blur", params: { radius: 3 }, doc: d.id });
+    // V6's review: a filter that reads the statistics of the whole picture below it (Normalise) leaves the layer out too,
+    // on the tiles program path as well (its band steps run outside any walk)
+    await run("add_filter", { type: "normalize", params: { mode: "all", amount: 100 }, doc: d.id });
     const box = [40, 30, 360, 280];
     const bw = box[2] - box[0], bh = box[3] - box[1];
     const bytesOf = (c) => c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data.slice();
