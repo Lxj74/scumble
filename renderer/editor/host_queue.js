@@ -21,6 +21,15 @@ export const HostQueuePart = {
      * (Shift+Generate) or "variant" (the agent's), else the document's setting decides where the result lands.
      */
     async queueGenerate(editor, opts = {}) {
+        // the Count beside Generate (item 60 C, host_variants.js): n runs on the same area, landing as variants of one layer
+        const n = this.runCount(editor, opts);
+        if (n > 1) return this.generateCount(editor, opts, n);
+        editor.lastCount = null;
+        return this.queueGenerateOne(editor, opts);
+    },
+
+    /** One run of a click (`opts.countRun`: `{ k, n }` when it is run k of a count of n). */
+    async queueGenerateOne(editor, opts = {}) {
         // a local run's place as a variant (host_variants.js) is reserved before its uploads; a refusal or failure after
         // that lets go of it here, its landing or its prompt's end otherwise (host.js localRunEnded)
         const hold = { variant: null };
@@ -48,7 +57,7 @@ export const HostQueuePart = {
         // a render queued now would land in the old geometry (editor.generate refuses first; this is the net)
         if (editor.providerPending && editor.providerPending.resizes) throw refusal(RUN_GOING);
         if (r.kind === "provider" && r.task === "upscale") return this.runUpscale(editor, { scope: "selection", refs: opts.refs });
-        if (r.kind === "provider") return this.runProvider(editor, { refs: opts.refs, ...(area ? { area } : {}), ...(opts.as ? { as: opts.as } : {}) });
+        if (r.kind === "provider") return this.runProvider(editor, { refs: opts.refs, ...(area ? { area } : {}), ...(opts.as ? { as: opts.as } : {}), ...(opts.countRun ? { countRun: opts.countRun } : {}) });
         if (!r.prompt) throw refusal("No recipe selected.");
         // an area of Each area is an edit of the selection: never an upscale or the pass (eacharea.js refuses them first)
         if (area && (r.task === "upscale" || r.task === "pass" || fresh)) throw refusal(`Each area runs an edit recipe; ${r.name || r.id} is not one.`);

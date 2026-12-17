@@ -680,4 +680,34 @@ set of four with no reservation left, a fifth run sends the same picture (the sa
 areas two variants. Mutation round, eight mutants, each against a fresh instance (`v2m_*`), all killed: the crop's omit,
 the finish's omit, the local upload's omit, the lock check, the end's settle, the join, the reservation's record, an area's
 box. Gates: `variants` green on both backends (`v2`); on tiles `areas edges generate mcp loras boxes lint types` (`v2t`) and `editor` (`v2e2`, after its step `one_ctrl_z_takes_a_landed_result_back` ran its second generate on the same box `as` "layer": with the default it joined as a variant and its step's label is the history entry's name, not the row's). Not run: the canvas backend's `editor`, the exe.
-**Next:** session C (the count on Generate, §12) or V3 (the row).
+**C, 2026-12-17 (branch `variants`), the count.** In the app's host only (`host_variants.js`): `countOf` (1-8),
+`countApplies` (not an upscaler, the pass, a text-to-image graph), `runCount` (`opts.count`, else `genSettings.count`,
+which rides in `gen`: no format row, no `GEN_DEFAULTS` field, an absent or bad value reads 1; Generate new's fresh canvas,
+`_newBoxes`, makes one), `generateCount`. `host.queueGenerate` is now the count's door: a count of 1 goes to
+`queueGenerateOne` (V2's body, renamed). **Decided unattended:** (1) the seeds: run 1 takes the seed field's (rolled as
+the click always rolls it), then a random one per run while *random* is on, else seed + 1, + 2 ... (a fixed seed would
+make n equal results; this way a set can be made again); (2) **API runs need no reservation**: they go one after another,
+each landed before the next is sent, so run 2's rule at the click finds run 1's layer on the box as its target (the
+reservation stays for the local runs out at once, as V2 built it); (3) the runs stop before run k when Cancel came
+(`cancelRuns` sets `editor._countRun.cancelled`; the run in flight is cancelled as always), the tab closed, the recipe
+changed, or **the area's box changed** (`variantBox` compared, so a selection changed during an API run does not send the
+rest elsewhere); a failure or refusal of run 1 throws as a single run's; after it, the landed runs stay and the status line
+says "1 of 3 runs landed; Cancel came, so the other 2 were not sent"; (4) **no cost line**: no recipe shows one beside
+Generate (the field's tooltip says an API provider charges each run; Each area's question counts areas × count runs); (5)
+`extend_canvas generate` and Generate new go with one run; the Canvas tool's *Generate the new border* is "as the Generate
+button starts it" and takes the field's count; (6) the MCP `generate`'s `count` defaults to 1 and does not read the
+field (an agent gets what it asked). Status: "Run 2 of 4: Sending crop ..." for an API run (`runProvider`'s
+`opts.countRun`); "Queued 4 runs on the same area (seeds ...)" for local ones. `editor.lastCount` `{ asked, sent,
+stopped, error, seeds, promptIds }`. **Each area:** `runEachArea`'s `count` reaches each area's `generate`; on the user's
+ComfyUI an area's n prompts are queued at once and the area waits for the last one (`area.promptId`). **UI:** a field
+`× [n]` after Generate in the top bar (`buildCountField`, from `editorBuilt`; `.ipc-count` in `shell.css`), hidden while
+the recipe takes no count (`syncCountField` in `setRecipe`; the editor's `syncGenControls` calls `editor._countSync`, so
+no host member is added for the node). **MCP:** `generate` `count` (1-8), each_area per area; answers `variants: [{ id,
+index (vno, null for a layer of its own), seed }]` (always, one entry for a count of 1) and `count: { asked, sent, landed,
+stopped }`; a local count is waited for until all sent runs landed. **Tests** (`tools/variants_test.py`, gate `variants`):
+`api_count_of_three_one_set` (seeds 1000, 1001, 1002 sent and answered, one set of three with indexes 1-3, "Run 2 of 3"
+said, no reservation left; random on and as "layer" count 2: two plain layers, two seeds), `local_count_of_three_one_set`
+(the field set to 3 and a plain click: three prompts, three seeds in the states, one set of three, the field hidden for an
+upscaler), `cancel_after_the_first` (slow loopback, count 3, cancel_run while run 2 is out: one plain layer, two runs
+entered, none after, the document free).
+**Next:** V3 (the row).

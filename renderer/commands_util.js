@@ -325,7 +325,7 @@ async function generateEachArea(ed, a) {
     const started = Date.now(), limit = clampInt(a.timeout, 5, 3600, 600) * 1000;
     const n0 = ed.history.length;
     // 30 s of the limit stay for the last area's landing and the answer
-    const out = await host.generateEachArea(ed, { confirm: false, deadline: started + Math.max(5000, limit - 30000) });
+    const out = await host.generateEachArea(ed, { confirm: false, deadline: started + Math.max(5000, limit - 30000), count: clampInt(a.count, 1, 8, 1) });
     const landed = ed.history.slice(n0);
     if (!out.sent && out.failed) throw new Error(out.failed);
     const layers = landed.map((h) => ed.layers.find((l) => l.id === h.layerId)).filter(Boolean).map((l) => layerSummary(ed, l));

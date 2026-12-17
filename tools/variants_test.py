@@ -6,6 +6,9 @@ under it (variant 1 painted red: no red in variant 2's crop, nor pulled in by th
 another box make new layers; a target locked during the run makes a new layer and says why; as "variant" without a result
 layer is refused before anything is sent; the setting "a new layer" turns it off; four queued local runs land as one set of
 four, and a later local run sends the picture without the set; Each area twice gives each area's layer two variants.
+Session C, the count: an API count of 3 is one set of three with three seeds sent; a local count of 3 (the field beside
+Generate) queues three prompts with three seeds that land as one set; Cancel after the first leaves one plain layer and
+sends no more.
 
     python tools/variants_test.py
 
@@ -261,6 +264,94 @@ for (const [a, b] of pairs) {
 if (new Set(pairs.map(([a]) => a.vset)).size !== 3) throw new Error("the areas share a set");
 return { sets: pairs.map(([a]) => a.vset) };
 """),
+    # session C, the count: an API count of 3 is one set of three with three seeds sent (the seed field's, + 1, + 2 with
+    # random off; three random ones with it on), the status line counting the runs; as "layer" a count of 2 is two layers
+    ("api_count_of_three_one_set", HELPERS + """
+await run("select_rect", { doc, x: 1000, y: 380, w: 220, h: 160 });
+ed.activeLayerId = null;
+const calls = [], seen = [];
+const orig = host.runProvider, ss = ed.setStatus;
+host.runProvider = function (e, o) { calls.push({ seed: e.genSettings.seed, k: o && o.countRun ? o.countRun.k : null }); return orig.call(this, e, o); };
+ed.setStatus = (t, o) => { seen.push(String(t)); return ss.call(ed, t, o); };
+ed.genSettings.seedRandom = false; ed.genSettings.seed = 1000;
+try {
+    const g = await run("generate", { doc, count: 3, timeout: 120 });
+    if (calls.length !== 3 || calls.map((c) => c.k).join() !== "1,2,3") throw new Error("runs: " + JSON.stringify(calls));
+    if (!g.variants || g.variants.map((v) => v.seed).join() !== "1000,1001,1002") throw new Error("seeds sent: " + JSON.stringify(g.variants));
+    const ls = g.variants.map((v) => byId(v.id));
+    if (ls.length !== 3 || !ls[0] || !ls[0].vset || new Set(ls.map((l) => l && l.vset)).size !== 1) throw new Error("not one set: " + JSON.stringify(ls.map((l) => l && { vset: l.vset, vno: l.vno })));
+    if (members(ls[0].vset).length !== 3 || !ls[2].vshown || ls[0].visible || ls[1].visible) throw new Error("members: " + JSON.stringify(members(ls[0].vset).map((l) => ({ vno: l.vno, vshown: l.vshown, visible: l.visible }))));
+    if (g.variants.map((v) => v.index).join() !== "1,2,3") throw new Error("indexes: " + JSON.stringify(g.variants));
+    if (g.count.asked !== 3 || g.count.sent !== 3 || g.count.landed !== 3 || g.count.stopped !== null) throw new Error("count: " + JSON.stringify(g.count));
+    if (g.landed_as !== "variant" || !g.variant || g.variant.count !== 3) throw new Error("answer: " + JSON.stringify({ a: g.landed_as, v: g.variant }));
+    if (!seen.some((t) => /^Run 2 of 3: Sending crop/.test(t)) || !seen.some((t) => /^Run 3 of 3: Sending crop/.test(t))) throw new Error("status: " + JSON.stringify(seen.filter((t) => /Sending/.test(t))));
+    if (ed._variantReserved && ed._variantReserved.size) throw new Error("a reservation left");
+    // random on, as a layer: two plain layers, two different seeds
+    ed.genSettings.seedRandom = true;
+    calls.length = 0;
+    const g2 = await run("generate", { doc, count: 2, as: "layer", timeout: 120 });
+    if (g2.variants.length !== 2 || g2.variants.some((v) => !byId(v.id) || byId(v.id).vset || v.index !== null)) throw new Error("as layer: " + JSON.stringify(g2.variants));
+    if (calls.length !== 2 || calls[0].seed === calls[1].seed) throw new Error("random seeds: " + JSON.stringify(calls));
+    if (members(ls[0].vset).length !== 3) throw new Error("as layer joined the set");
+    for (const v of g2.variants) await run("remove_layer", { doc, layer: v.id });
+    return { seeds: g.variants.map((v) => v.seed), set: ls[0].vset, random: calls.map((c) => c.seed) };
+} finally { host.runProvider = orig; ed.setStatus = ss; ed.genSettings.seedRandom = true; }
+"""),
+    # a local count of 3 (the field beside Generate, a plain click): three prompts at once, three seeds, one set of three
+    ("local_count_of_three_one_set", HELPERS + LOCAL + """
+install();
+try {
+    if (!ed._countInput || ed._countField.hidden) throw new Error("no Count field beside Generate");
+    await run("select_rect", { doc, x: 600, y: 560, w: 160, h: 140 });
+    ed.activeLayerId = null;
+    const h0 = ed.history.length;
+    ed._countInput.value = "3"; ed._countInput.dispatchEvent(new Event("change"));
+    if (ed.genSettings.count !== 3) throw new Error("the field: " + ed.genSettings.count);
+    const out = await ed.generate();
+    if (out && out.error) throw out.error;
+    if (posts.length !== 3) throw new Error("posted " + posts.length);
+    const seeds = posts.map((p) => stateOf(p).gen.seed);
+    if (new Set(seeds).size !== 3) throw new Error("seeds: " + JSON.stringify(seeds));
+    if (!ed.lastCount || ed.lastCount.sent !== 3 || !/Queued 3 runs on the same area/.test(ed.status)) throw new Error("count: " + JSON.stringify(ed.lastCount) + " / " + ed.status);
+    for (let k = 0; k < 3; k++) await landPrompt(posts[k], k);
+    for (let i = 0; i < 100 && ed.history.length < h0 + 3; i++) await wait(50);
+    const landed = ed.history.slice(h0).map((h) => byId(h.layerId));
+    if (landed.length !== 3 || !landed[0] || !landed[0].vset || new Set(landed.map((l) => l && l.vset)).size !== 1) throw new Error("not one set: " + JSON.stringify(landed.map((l) => l && { vset: l.vset, vno: l.vno })));
+    if (members(landed[0].vset).length !== 3 || members(landed[0].vset).filter((l) => l.vshown).length !== 1) throw new Error("members");
+    if (ed._variantReserved && ed._variantReserved.size) throw new Error("a reservation left: " + ed._variantReserved.size);
+    // an upscaler takes no count: the field hides
+    const up = host.shell.recipes().find((r) => r.task === "upscale");
+    if (up) { host.setRecipe(up); const hid = ed._countField.hidden; host.setRecipe(klein); if (!hid) throw new Error("the field shows for an upscaler"); }
+    return { seeds, set: landed[0].vset };
+} finally { ed.genSettings.count = 1; if (ed._countInput) ed._countInput.value = "1"; uninstall(); }
+"""),
+    # Cancel after the first: one plain layer, the run in flight stops and no more requests go
+    ("cancel_after_the_first", HELPERS + """
+host.setRecipe(%s);
+const calls = [];
+const orig = host.runProvider;
+host.runProvider = function (e, o) { calls.push(o && o.countRun ? o.countRun.k : null); return orig.call(this, e, o); };
+try {
+    await run("select_rect", { doc, x: 1300, y: 420, w: 160, h: 160 });
+    ed.activeLayerId = null;
+    const h0 = ed.history.length;
+    const p = run("generate", { doc, count: 3, timeout: 120 });
+    for (let i = 0; i < 200 && calls.length < 2; i++) await wait(50);
+    if (calls.length !== 2 || ed.history.length !== h0 + 1) throw new Error("before the cancel: " + JSON.stringify({ calls, landed: ed.history.length - h0 }));
+    await wait(300);
+    await run("cancel_run", { doc });
+    const g = await p;
+    await wait(2500);
+    if (calls.length !== 2) throw new Error("more runs went: " + JSON.stringify(calls));
+    if (ed.history.length !== h0 + 1) throw new Error("landed " + (ed.history.length - h0));
+    const l = lastLayer();
+    if (!l || l.vset || g.landed_as !== "layer") throw new Error("not one plain layer: " + JSON.stringify(l && { vset: l.vset }));
+    if (g.count.stopped !== "cancel" || g.count.sent !== 1 || g.count.landed !== 1 || g.variants.length !== 1) throw new Error("count: " + JSON.stringify(g.count));
+    if (ed.providerPending || ed._countRun) throw new Error("the document is still held");
+    if (ed._variantReserved && ed._variantReserved.size) throw new Error("a reservation left");
+    return { count: g.count, status: g.status };
+} finally { host.runProvider = orig; host.setRecipe(%s); }
+""" % (LOOP_SLOW, LOOP)),
 ]
 
 CLEANUP = """

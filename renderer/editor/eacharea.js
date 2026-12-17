@@ -439,7 +439,7 @@ async function waitLocal(host, api, editor, area, seq, deadline) {
  * stopped (why: "cancel", "recipe", "picture", "lost", "time", "closed", "failed" or null), failed, said (a cancel's
  * words for an area that had gone), leftOut, notes }`.
  */
-export async function runEachArea(host, editor, { confirm = true, deadline = 0, api = null } = {}) {
+export async function runEachArea(host, editor, { confirm = true, deadline = 0, api = null, count = null } = {}) {
     if (!editor.base) throw refusal("Load an image first.");
     const r = host.recipe;
     const no = recipeRefusal(r);
@@ -466,11 +466,13 @@ export async function runEachArea(host, editor, { confirm = true, deadline = 0, 
     // an API model charges each run; the in-app models (LaMa) are free and run offline
     const charged = remote && r.provider !== "inapp";
     const label = r.providerLabel || r.provider;
+    // the Count beside Generate (item 60 C): that many runs per area, landing as variants of the area's layer
+    const per = host.runCount ? host.runCount(editor, count != null ? { count } : {}) : 1;
     if (charged && confirm) {
         const ok = await editor.ask({
             title: "Generate each area separately",
-            message: `${n} areas, ${n} runs on ${label} (${r.name || r.id}): each area goes as its own crop with the same prompt, one after another, and ${label} charges each run as one. Cancel stops the areas not yet sent.`,
-            ok: `Generate ${n}`,
+            message: `${n} areas, ${n * per} runs on ${label} (${r.name || r.id}): each area goes as its own crop with the same prompt${per > 1 ? `, ${per} times as variants of its layer` : ""}, one after another, and ${label} charges each run as one. Cancel stops the runs not yet sent.`,
+            ok: `Generate ${n * per}`,
         });
         if (!ok) { editor.setStatus("Each area: nothing was sent."); return { areas: n, done: 0, sent: 0, notSent: n, running: null, cancelled: true, stopped: "cancel", failed: null, said: null, leftOut: 0, notes: [] }; }
         if (!sameKey(entry, keyOf(editor)) || !sameRecipe(host.recipe, r)) throw refusal("The selection or the recipe changed while the question was open: nothing was sent. Click Each area again.");
@@ -503,7 +505,7 @@ export async function runEachArea(host, editor, { confirm = true, deadline = 0, 
             if (deadline && Date.now() + longest > deadline) { stopped = "time"; break; }
             const area = areaRun(editor, parts[i], groups[i], i, n, r, () => seq.cancelled);
             const t0 = Date.now();
-            const out = await editor.generate({ refs: snap, area });
+            const out = await editor.generate({ refs: snap, area, ...(count != null ? { count } : {}) });
             if (out && out.error) {
                 failure = out.error; failedAt = i; failedSent = area.sent;
                 // another recipe selected during the area's own waits: the run refused it (host.js AREA_RECIPE_CHANGED)

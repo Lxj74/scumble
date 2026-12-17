@@ -1096,6 +1096,8 @@ class InpaintEditor {
         this.syncBoxesRow();
         // the app's Same area again (item 60 V2): a variant of its layer, or a new layer
         if (this._variantsSelect) this._variantsSelect.value = this.genSettings.variants === "off" ? "off" : "auto";
+        // the app's Count beside Generate (item 60 C)
+        if (this._countSync) this._countSync();
         if (!this.modeSel) return;
         const local = this.genSettings.mode === "local";
         // the app adds a third mode, cloud (Comfy Cloud recipes); a mode the select lacks shows as api
@@ -1336,7 +1338,10 @@ class InpaintEditor {
             else if (this.genSettings.mode === "local" && (this.vlmUsed || host.vlmLoaded)) { this.vlmUsed = false; try { await host.freeHelpers(); } catch (err) { console.warn(err); } }
             this.setStatus(wired ? `Queueing (${this.genSettings.mode}, seed ${this.genSettings.seed}, result from ${name}) ...` : `Queueing, but nothing is wired into "result" or "result_local": the result will not come back into the canvas.`);
             const as = opts && (opts.as === "layer" || opts.as === "variant") ? opts.as : null;
-            await host.queueGenerate(this, { refs, ...(area ? { area } : {}), ...(as ? { as } : {}) });
+            // `count` (the app's Count beside Generate, item 60 C): the agent's or Each area's; without it the app's host
+            // reads the document's own (the node's host makes one run)
+            const count = opts && opts.count != null ? { count: opts.count } : {};
+            await host.queueGenerate(this, { refs, ...(area ? { area } : {}), ...(as ? { as } : {}), ...count });
         } catch (err) {
             console.error(err);
             // kept for the app's generate command, which throws it at once; also returned, so a caller gets its own run's

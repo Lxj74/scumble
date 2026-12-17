@@ -337,7 +337,9 @@ export const HostProviderPart = {
             // a selection of several separate areas whose one crop goes out strongly scaled down (item 54): said before
             // the answer and kept in the run's notes (not for a run of one area of them)
             const areaNote = area ? "" : areaHint(this, editor, this.cropLimits(), Math.max(info.emitted[0], info.emitted[1]) / Math.max(1, w, h));
-        editor.setStatus(`Sending crop ${w} × ${h} at ${x}, ${y} (${info.emitted[0]} × ${info.emitted[1]}${references.length ? `, ${references.length} reference${references.length > 1 ? "s" : ""}` : ""}) to ${label}${info.keepAlpha ? ", transparent background" : ""} ...${areaNote ? " " + areaNote : ""}`);
+        // run k of a count of n (item 60 C): said first
+        const runOf = opts.countRun && opts.countRun.n > 1 ? `Run ${opts.countRun.k} of ${opts.countRun.n}: ` : "";
+        editor.setStatus(`${runOf}Sending crop ${w} × ${h} at ${x}, ${y} (${info.emitted[0]} × ${info.emitted[1]}${references.length ? `, ${references.length} reference${references.length > 1 ? "s" : ""}` : ""}) to ${label}${info.keepAlpha ? ", transparent background" : ""} ...${areaNote ? " " + areaNote : ""}`);
             const shape = this.layoutShape(editor, { recipe: r, params, original, count: references.length });
             // the boxes (item 28): geometry in fractions of the crop, main writes the model's rows behind the variant's
             // `options.boxes`; only while the document's Boxes switch is on (S3d)
