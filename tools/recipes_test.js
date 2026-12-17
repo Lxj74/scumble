@@ -702,7 +702,9 @@ async function main() {
             fibo2_edit_turbo_local: { pictures: 4, values: ["prompt", "seed"] },
             p_h3_image_local: { pictures: 8, values: ["prompt", "seed"] },
             minimax_h3_image_local: { pictures: 16, values: ["prompt", "seed"] },
-            rtx_vsr_local: { pictures: 1, values: [], notes: [/^the Comfy Cloud copy runs at the factor its graph holds \(2×\); change it in its graph$/] }, realism_pass: { refused: /Cloud copy/ } };
+            rtx_vsr_local: { pictures: 1, values: [], notes: [/^the Comfy Cloud copy runs at the factor its graph holds \(2×\); change it in its graph$/] },
+            // its graph holds the factor as the node's word ("x2"), the note names the number
+            kandinsky_imagesr_local: { pictures: 1, values: [], notes: [/^the Comfy Cloud copy runs at the factor its graph holds \(2×\); change it in its graph$/] }, realism_pass: { refused: /Cloud copy/ } };
         const unlisted = comfy.map((r) => r.id).filter((id) => !want[id]);
         check("every shipped ComfyUI recipe has its row in the table", !unlisted.length, unlisted.join(", "));
         const realism = await import(pathToFileURL(path.join(ROOT, "renderer", "editor", "realism.js")).href);

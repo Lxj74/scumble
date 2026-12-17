@@ -251,7 +251,7 @@ export const HostQueuePart = {
         }
         if (factor != null && r.factor && r.factor.input) {
             const at = r.factor.input.indexOf("|"), node = prompt[r.factor.input.slice(0, at)];
-            if (node && node.inputs) node.inputs[r.factor.input.slice(at + 1)] = factor;
+            if (node && node.inputs) node.inputs[r.factor.input.slice(at + 1)] = comfyprompt.factorValue(r, factor);
         }
         // the run sends boxes: the recipe's declared input takes the node's box_prompt (the prompt with FLUX 3's rows,
         // written by the node from the state's boxes) instead of the plain prompt the recipe file keeps there

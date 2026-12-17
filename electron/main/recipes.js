@@ -71,6 +71,8 @@ const { cloudMark, detach, detectRoles, fromCloudGraph, fromGraph, fromPrompt, h
  * @property {number[] | null} steps   the only values the model takes, null = a free range
  * @property {boolean} fixed           the model picks its own factor
  * @property {boolean} [whole]         only whole factors in min..max (the adapter rounds any other, Magnific Precision)
+ * @property {Record<string, string | number>} [values] a ComfyUI upscaler whose factor input is a choice: what it takes
+ *                                     per factor (Kandinsky ImageSR: 1 -> "x1"); its keys are the steps
  */
 
 /**
@@ -175,6 +177,7 @@ const { cloudMark, detach, detectRoles, fromCloudGraph, fromGraph, fromPrompt, h
  * @property {LoraDecl} [loras]               ComfyUI recipes: where the LoRAs go (lorasOf); a provider recipe's is its variant's
  * @property {{ drop: string[] }} [newImage]  ComfyUI recipes: the inputs Generate new without pictures leaves out (localNewImage)
  * @property {Record<string, string>} [needsVersion]  ComfyUI recipes: node type -> the ComfyUI release that brings it (comfyprompt.lacksNodesText)
+ * @property {Record<string, string>} [needsPack]     ComfyUI recipes: node type -> the node pack that brings it, in words (comfyprompt.lacksNodesText)
  * @property {boolean} [promptRequired]       true: a run with an empty prompt is refused before anything goes (P-H3-Image:
  *                                            without words the model redraws the crop, or its upsampler invents an edit)
  * @property {string[]} [notes]               notes from importing or converting a workflow

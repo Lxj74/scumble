@@ -145,6 +145,10 @@ switch's consumers take. A server without `JsonExtractString` sends the prompt a
 run refused for one of them says "This recipe needs ComfyUI 0.45 or newer." after the list of missing types (`comfyprompt.lacksNodesText`, the
 same line in `list_recipes`' `reason`). Save to recipe keeps it (`GRAPH_KEEPS`).
 
+`needsPack` (optional; `{ "<node type>": "<the pack in words>" }`, `kandinsky_imagesr_local`): the node pack that brings a node type of
+`needs`. A run refused for one of them, the *Upscale* dialog's note and `list_recipes`' `reason` add "Install the node pack ... on that
+ComfyUI, then restart it." after the missing types (`comfyprompt.lacksNodesText`). Scumble installs nothing. Save to recipe keeps it.
+
 `edit` (optional, `false`): the graph makes a picture from the prompt alone (`moss_image_local`), so only Generate new
 runs it; Generate on a selection refuses ("... makes new pictures from the prompt alone: use Generate new"), and
 `list_recipes` reports `edit: false`. `normalize()` sets it `true` on every other ComfyUI recipe, and Save to recipe
@@ -473,6 +477,25 @@ the Cloud copy writes it into the copy's variant (`detach`), and `tools/cloud_re
   answer would be the picture's own size, refused before anything is sent). Checked against the user's
   `/object_info` on 2026-10-04 (inputs, combo, ranges); run live the same day on a selection and on the whole picture
   (U1 / U2's live look).
+- `kandinsky_imagesr_local`, **Kandinsky ImageSR 2.0 (ComfyUI)** (2026-12-17): `InpaintCanvas` -> `ImageFromBatch` (the
+  crop only) -> `LoadKandinskyImageSR` (`model` "kandinskylab/Kandinsky-ImageSR-2.0", the published Hugging Face id,
+  `transformer_weights` empty, the three compile switches off, `attention` "native") -> `KandinskyImageSRUpscale`
+  (`scale` the factor, `creativity` 0 to 8 as the *Creativity* row, 4 by default, the model's own) -> `result_local`,
+  task `upscale`. Kandinsky Lab's one-step diffusion upscaler (a 4B transformer of Kandinsky 5 with the FLUX.1-schnell
+  VAE, no prompt): 1× refines at the picture's own size, 2× and 4× enlarge; Creativity is a calibrated strength per
+  factor (`pipeline.py` `CREATIVITY_TIMESTEPS`), 0 the most faithful. The pipeline tiles by itself (1024 px output tiles,
+  25 % overlap, any input size, the answer exactly `w × f` by `h × f`), so the graph holds no tiling node. From the node
+  pack Kandinsky ImageSR 2.0 (Comfy Registry id `kandinsky-imagesr`, GitHub `kandinskylab/kandinsky-image-sr`, folder
+  `comfyui/`, pack 0.1.2), which the user installs on their ComfyUI (the Registry, `comfy node registry-install
+  kandinsky-imagesr`, or a clone into `custom_nodes` with its `requirements.txt`); it needs a CUDA card with native
+  bfloat16 and Diffusers 0.41 or newer, and its loader downloads the BF16 model on the first run (about 8 GB, into the
+  Hugging Face cache of the ComfyUI machine). Model and node are MIT. The factor input is a combo of words: `factor`
+  `{ "steps": [1, 2, 4], "values": { "1": "x1", "2": "x2", "4": "x4" }, "input": "sr|scale" }` (see "Upscale recipes"
+  below), `limits` 64 / 4096 / 8192 (the pack's own benchmark runs 2K to 8K at 4×; the answer's float buffer lives on
+  the card). `needsPack` names the pack for a server without it. The GGUF, INT8 / W4A8 and FP8 weights (the loader's
+  `transformer_weights`) are not rows: the user sets them in the ComfyUI window and saves the recipe. **Built from the
+  node's source, never run live** (`tools/kandinsky_imagesr_test.js` in the `recipes` gate holds the graph to the
+  schema of `comfyui/__init__.py` as read 2026-12-17).
 - `realism_pass`, **Realism Pass (Windows only, RTX only)** (0.1.42, `docs/PLAN_0_1_42.md` R1; the name is the
   user's, held by `renderer/editor/realism.js` `LABEL` and pinned by `tools/recipes_test.js`): `InpaintCanvas` ->
   `ImageFromBatch` (the crop only) -> `DLSS5Settings` -> `DLSS5EnhanceImages` -> `result_local`, task `pass`. DLSS 5
@@ -2236,9 +2259,14 @@ The two modes (`host.runUpscale(editor, { scope, factor })` in `renderer/editor/
 gives the recipe `factor: { ..., fixed: true }` (the model picks its factor, the dialog shows none) and turns any
 other `task` (besides `pass` and `relight`) into `edit`. A recipe that names the input its factor goes into, `"factor": { "default", "min", "max",
 "input": "<node>|<input>" }` with the node in its graph (`rtx_vsr_local`: `"rtx|resize_type.scale"`, the dotted key of
-the node's dynamic combo, a flat key in the API prompt), keeps an unfixed factor: the dialog lists its whole steps, the
+the node's dynamic combo, a flat key in the API prompt), keeps an unfixed factor: the dialog lists its whole steps (or
+its `steps`), the
 `upscale` command's `factor` is checked against it, and `queueGenerate` writes it there (the factor rides on the
-editor as `_comfyUpscaleFactor`, read once, since `editor.generate()` takes no arguments). `"limits": { "min", "max",
+editor as `_comfyUpscaleFactor`, read once, since `editor.generate()` takes no arguments). A node whose factor input
+is a combo of words takes `"values": { "<factor>": "<word>" }` beside it (`kandinsky_imagesr_local`: `"x1"`, `"x2"`,
+`"x4"`): only the factors with a word are offered (its keys, or the `steps` that have one), and `comfyprompt.factorValue`
+writes the word on the selection and on the whole picture; a declaration that holds no factor with its word is dropped
+and the factor goes as a number. `"limits": { "min", "max",
 "out" }` (the input's short side, its long side, the answer's long side) are checked on the crop the node cuts before
 anything is uploaded (`host.upscaleSizeRefusal`); `*Save to recipe*` keeps `factor` and `limits`, and a *Cloud copy*
 runs at the factor its graph holds (its factor fixed, with a note). Both modes:

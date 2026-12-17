@@ -288,7 +288,7 @@ export const HostUpscalePart = {
         const factor = this.upscaleFactorFor(r, want);
         // the classes this route queues: the recipe's own with the loader for the canvas node, and PreviewImage
         const missing = comfyprompt.wholePictureClasses(r).filter((n) => this.objectInfo && !this.objectInfo[n]);
-        if (missing.length) throw new Error("The server lacks these node types: " + missing.join(", "));
+        if (missing.length) throw new Error(comfyprompt.lacksNodesText(r, missing));
         // the answer replaces the base: not while a job would land in the old geometry
         const blocked = editor.turnBlocked ? editor.turnBlocked() : "";
         if (blocked) throw refusal(blocked);
