@@ -638,4 +638,46 @@ docux groups editor` green on both backends. `nodecopy` fails on the user's live
 editor: its `js/host.js` lacks `vlmLoaded`, which the editor reads since 0.1.59; not V1's); the same build and
 `node_test` against a copy of `dist/node_ming` (`029744d`) pass, 68 host members, no member added.
 Not built in V1 (V3): the row in `renderLayers`, the operations of §6.3 beyond the four data ones (merge, stepLayer,
-solo, showAllLayers, setLayerRole), the keys. **Next: V2** (§8): landing as a variant.
+solo, showAllLayers, setLayerRole), the keys. 
+**V2, 2026-12-17 (branch `variants`).** The rule at the click lives in the app's host only: `renderer/editor/host_variants.js`
+`HostVariantsPart` (spread last into `host`; no member the editor calls, so the node's host needs nothing):
+`variantBox` (the run's crop planned its way: `planFrame` with `cropLimits()`, which are null for a local recipe and so
+give the node's box; an area's `planBox` of its `bounds()`, a local area's own `crop`; the whole picture without a
+selection), `variantPlan` (§5.2 steps 1, 3-5: the click's or the agent's `as`, else `genSettings.variants` "auto" / "off";
+`variantTarget`; with a target `{ set, of, box, explicit, omit }` (`omit` the target's members), without one a set id
+reserved for the box in `editor._variantReserved` (`VariantReservations`), whose first landed layer, once there, is
+omitted by the later runs too; a refusal for `as` "variant" without a result layer), `variantOmitNow` (the members as
+they are at the finish's read) and `variantSettle`. **API runs:** `runProvider` plans before its token (a refusal sends
+nothing), passes `omit` to `prepareCropAsync` (`holdRunStack`, `regionBytes`, the window fallback's `regionOf` /
+`flattenToCanvas`) and a function to `finishResultAsync`'s new seventh argument (the colour match's region, the window's
+`finishResult` too; `omitList` in `stitch.js` takes an array or a function), puts `variant` on the result, and settles the
+reservation when the run fails or its tab closed. **Local runs:** `queueGenerate` is a wrapper over `queueGenerateRun`
+that settles on a throw or a run without a prompt id; the plan is made just before the uploads (`sopts.omit`), never for
+an upscale, the pass or Generate new (§5.3); `serializeForPrompt` with `omit` uploads the composite without those layers
+outside the upload cache (`uploaded.baseHash` stays the picture with every layer; no cache slot of its own, so each such
+run encodes once, §9 trap 2 kept by not caching), the base file itself when nothing else is shown; `variant` rides in
+`ed._sentTexts`, and `host.js` `localRunEnded` settles a prompt that ended with its sent texts still kept (no result came).
+**The landing:** `addResults` keeps its own undo step per result (0.1.57's Q19, not §5.4 step 3's "no step") and calls
+`landAsVariant` (`inpaint_ed_variants.js`): the target is the set's shown member, else the plain layer `of`, else the
+reservation's recorded layer; gone, not a result with role none, locked, or (not explicit) a landed box other than the
+click's: a layer of its own and `${layer} is a new layer: ...` after the status line; else the new layer joins (a plain
+target gets the reserved id or a new one, `vno` 1), `vno` = largest + 1, the shown one's `match` copied, `switchVariant`
+hands on the shared fields and places it on top of the block, `visible` true, active. The first landing of a reservation
+records its layer; every landing settles. A variant skips `layerLanded` (Florence-2's naming: the row was named at its
+first result). `lastLanding` holds `{ layerId, landedAs, note, set, index, count }`. Status: "Result 5 is variant 2 of 2
+of Result 1 (...)". **UI:** *Same area again* ("a variant of its layer" / "a new layer") under Highres fix
+(`buildGenerateExtras`, `editor._variantsSelect`, synced in `syncGenControls`; held in `genSettings.variants`, which rides
+in `gen`, no format row); Shift+click on Generate and Ctrl+Shift+Enter (both key paths) pass `as: "layer"`;
+`editor.generate(opts.as)` passes it on. **MCP:** `generate` takes `as` (auto / layer / variant) and answers `landed_as`,
+`variant: { set, index, count } | null`, the fallback's reason in `notes`. Not built: `each_area`'s per-area `variant` in
+`layers` (V5), the keys' hint in the status line (V3). **Tests:** `tools/variants_test.py` (the gate `variants` runs it
+after `variants_test.js`): the second run joins as variant 2 with none of variant 1's red (the colour match on), one undo
+takes the landing back and a redo brings it, a third run with variant 1 (red) shown and the colour match off has none in
+its crop; `as` "layer", another box and the setting "a new layer" make layers; `as` "variant" without a result layer is
+refused with nothing sent; a target locked during a slow run gets a layer and the word; four queued local runs land as one
+set of four with no reservation left, a fifth run sends the same picture (the same hashed file) as the first, one `as`
+"layer" sends the set's shown variant; a failed local run lets go of its reservation; Each area twice gives each of three
+areas two variants. Mutation round, eight mutants, each against a fresh instance (`v2m_*`), all killed: the crop's omit,
+the finish's omit, the local upload's omit, the lock check, the end's settle, the join, the reservation's record, an area's
+box. Gates: `variants` green on both backends (`v2`).
+**Next:** session C (the count on Generate, §12) or V3 (the row).

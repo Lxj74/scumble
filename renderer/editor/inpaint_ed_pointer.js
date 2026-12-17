@@ -135,7 +135,7 @@ export class PointerPart {
             }
             return;
         }
-        if (ctrl && e.key === "Enter") { e.preventDefault(); this.generate(); return; }
+        if (ctrl && e.key === "Enter") { e.preventDefault(); this.generate(e.shiftKey ? { as: "layer" } : {}); return; }
         if (e.key === "Enter" && this.pending) { e.preventDefault(); this.applyPending(); return; }
         if (e.key === "Enter" && this.polyPoints) { e.preventDefault(); this.closePolygon(); this.draw(); return; }
         if (e.key === "Enter" && this.shapePoints) { e.preventDefault(); this.finishShape(); return; }

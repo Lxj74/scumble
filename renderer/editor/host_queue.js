@@ -17,9 +17,24 @@ export const HostQueuePart = {
      * Fill the recipe with the editor state and queue it. Called by editor.generate(); `opts.refs` is the click's
      * reference snapshot (docs/PLAN_REFS.md C3; a caller without one gets the references of now). `opts.area` (Each
      * area, eacharea.js): one area of the selection, run instead of the selection itself (the document's selection is
-     * never read for it); its `sent` and `promptId` are set once the prompt is queued.
+     * never read for it); its `sent` and `promptId` are set once the prompt is queued. `opts.as` (item 60 V2): "layer"
+     * (Shift+Generate) or "variant" (the agent's), else the document's setting decides where the result lands.
      */
     async queueGenerate(editor, opts = {}) {
+        // a local run's place as a variant (host_variants.js) is reserved before its uploads; a refusal or failure after
+        // that lets go of it here, its landing or its prompt's end otherwise (host.js localRunEnded)
+        const hold = { variant: null };
+        try {
+            const res = await this.queueGenerateRun(editor, opts, hold);
+            if (hold.variant && !(res && res.prompt_id)) this.variantSettle(editor, hold.variant);
+            return res;
+        } catch (err) {
+            this.variantSettle(editor, hold.variant);
+            throw err;
+        }
+    },
+
+    async queueGenerateRun(editor, opts, hold) {
         const area = opts.area || null;
         // an area runs the recipe its click confirmed: one selected meanwhile (during generate()'s waits) is refused
         if (area && !sameRecipe(this.recipe, area.recipe)) throw refusal(AREA_RECIPE_CHANGED);
@@ -33,7 +48,7 @@ export const HostQueuePart = {
         // a render queued now would land in the old geometry (editor.generate refuses first; this is the net)
         if (editor.providerPending && editor.providerPending.resizes) throw refusal(RUN_GOING);
         if (r.kind === "provider" && r.task === "upscale") return this.runUpscale(editor, { scope: "selection", refs: opts.refs });
-        if (r.kind === "provider") return this.runProvider(editor, { refs: opts.refs, ...(area ? { area } : {}) });
+        if (r.kind === "provider") return this.runProvider(editor, { refs: opts.refs, ...(area ? { area } : {}), ...(opts.as ? { as: opts.as } : {}) });
         if (!r.prompt) throw refusal("No recipe selected.");
         // an area of Each area is an edit of the selection: never an upscale or the pass (eacharea.js refuses them first)
         if (area && (r.task === "upscale" || r.task === "pass" || fresh)) throw refusal(`Each area runs an edit recipe; ${r.name || r.id} is not one.`);
@@ -138,7 +153,10 @@ export const HostQueuePart = {
         }
         // an upscale's canvas state carries no references (upscaleState), so none is read or uploaded for it; a reference
         // past the recipe's slots is not uploaded either
-        const sopts = upscale ? { refIds: [], prompt: texts.prompt, negative: texts.negative } : { refIds: runRefs, prompt: snap.prompt, negative: snap.negative, ...(boxGiven ? { boxes: boxGiven } : {}), ...(area ? { area } : {}) };
+        // where the result lands (item 60 V2): a variant of the result layer on this box, left out of the picture sent; an
+        // upscale, the pass and Generate new never (§5.3)
+        const variant = upscale || fresh ? null : (hold.variant = this.variantPlan(editor, { area, as: opts.as }));
+        const sopts = upscale ? { refIds: [], prompt: texts.prompt, negative: texts.negative } : { refIds: runRefs, prompt: snap.prompt, negative: snap.negative, ...(boxGiven ? { boxes: boxGiven } : {}), ...(area ? { area } : {}), ...(variant && variant.omit.length ? { omit: variant.omit } : {}) };
         let state, plan = null;
         if (upscale) state = this.upscaleState(await editor.serializeForPrompt(sopts));
         else {
@@ -312,7 +330,7 @@ export const HostQueuePart = {
             // and denoise of the click too, which a later click changes before this result lands
             const texts0 = upscale ? (r.usesPrompt ? { prompt: texts.prompt, negative: texts.negative, refs: null } : { prompt: "", negative: "", refs: null }) : sentTexts(snap);
             // QW5: the result names the recipe and where it ran; the seconds are counted when it lands
-            sent.set(res.prompt_id, { ...texts0, ...clickGen, via: viaLine(r, "your ComfyUI", null, lorasSent), viaStarted: Date.now() });
+            sent.set(res.prompt_id, { ...texts0, ...clickGen, via: viaLine(r, "your ComfyUI", null, lorasSent), viaStarted: Date.now(), ...(variant ? { variant } : {}) });
             // taken out when the result lands; the bound is only for prompts that never answer
             while (sent.size > 500) sent.delete(sent.keys().next().value);
         }
@@ -460,6 +478,29 @@ export const HostQueuePart = {
         row.appendChild(sel);
         sec.appendChild(row);
         editor._apiSizeSelect = sel;
+
+        // Same area again (item 60 V2): where a Generate on the box of a result layer lands, per document
+        const vrow = document.createElement("div");
+        vrow.className = "ipc-seg scumble-variants";
+        const vlab = document.createElement("span");
+        vlab.textContent = "Same area again";
+        vlab.title = "A Generate on the same area as a result layer: a variant of that layer (made from the picture under it; switch between them on its row), or a new layer. Shift+click on Generate (Ctrl+Shift+Enter) makes a new layer once.";
+        vrow.appendChild(vlab);
+        const vsel = document.createElement("select");
+        vsel.className = "ipc-sel";
+        vsel.style.flex = "1"; vsel.style.maxWidth = "none"; vsel.style.minWidth = "0";
+        for (const [id, label] of [["auto", "a variant of its layer"], ["off", "a new layer"]]) {
+            const opt = document.createElement("option");
+            opt.value = id; opt.textContent = label;
+            vsel.appendChild(opt);
+        }
+        vsel.value = editor.genSettings.variants === "off" ? "off" : "auto";
+        vsel.title = vlab.title;
+        vsel.addEventListener("keydown", (e) => e.stopPropagation());
+        vsel.addEventListener("change", () => { editor.genSettings.variants = vsel.value === "off" ? "off" : "auto"; editor.notifyChanged(); });
+        vrow.appendChild(vsel);
+        sec.appendChild(vrow);
+        editor._variantsSelect = vsel;
     },
 
     /** One value for every open editor: the node params are app settings, not per document. */

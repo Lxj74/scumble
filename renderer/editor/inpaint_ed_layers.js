@@ -673,15 +673,20 @@ export class LayersPart {
     }
 
     async addResults(results) {
+        // the app's variants (item 60 V2): a result whose run was to be a variant carries `variant`; one that lands
+        // nothing lets go of its run's place (the landing does it in landAsVariant)
+        const letGo = (r) => { if (r && r.variant && this.variantLetGo) this.variantLetGo(r.variant); };
+        this.lastLanding = null;
         for (const r of results || []) {
-            if (!r || !r.filename) continue;
+            if (!r || !r.filename) { letGo(r); continue; }
             const key = (r.subfolder || "") + "/" + r.filename;
-            if (this.seenResults.has(key)) continue;
+            if (this.seenResults.has(key)) { letGo(r); continue; }
             this.seenResults.add(key);
             try {
                 const ref = { filename: r.filename, subfolder: r.subfolder || SUBFOLDER, type: r.type || "output" };
                 const img = await loadImageEl(viewUrl(ref));
                 if (!this.width) {
+                    letGo(r);
                     await this.setBase(ref, img, { keepLayers: false });
                     continue;
                 }
@@ -706,9 +711,15 @@ export class LayersPart {
                     via: r.via ? String(r.via) : null });
                 this.renderHistory();
                 const al = r.align && r.align.aligned ? ` · aligned (shift ${r.align.shift[0]}, ${r.align.shift[1]} px, scale ${r.align.scale[0]}, ${r.align.scale[1]})` : "";
-                this.setStatus(`Result ${n} added (${r.width} × ${r.height} at ${r.x}, ${r.y})${r.via ? " · " + r.via : ""}${al}`);
-                if (this.layerLanded) this.layerLanded(layer, "result");
+                // a variant of the result layer on the same box (the app, item 60 V2): joined here, within the landing's step
+                const landed = r.variant && this.landAsVariant ? this.landAsVariant(layer, r) : null;
+                this.lastLanding = { layerId: layer.id, landedAs: landed ? landed.landedAs : "layer", note: landed ? landed.note : null, set: landed && landed.landedAs === "variant" ? layer.vset : null, index: landed ? landed.index : 0, count: landed ? landed.count : 0 };
+                if (landed && landed.landedAs === "variant") this.setStatus(`Result ${n} is variant ${landed.index} of ${landed.count} of ${layer.name} (${r.width} × ${r.height} at ${r.x}, ${r.y})${r.via ? " · " + r.via : ""}${al}`);
+                else this.setStatus(`Result ${n} added (${r.width} × ${r.height} at ${r.x}, ${r.y})${r.via ? " · " + r.via : ""}${al}${landed && landed.note ? " " + landed.note : ""}`, landed && landed.note ? "info" : undefined);
+                // a variant takes its row's name: the row was named when its first result landed
+                if (this.layerLanded && !(landed && landed.landedAs === "variant")) this.layerLanded(layer, "result");
             } catch (err) {
+                letGo(r);
                 console.error(err);
                 this.setStatus(String(err.message || err), failKind(err));
             }

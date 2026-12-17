@@ -1094,6 +1094,8 @@ class InpaintEditor {
 
     syncGenControls() {
         this.syncBoxesRow();
+        // the app's Same area again (item 60 V2): a variant of its layer, or a new layer
+        if (this._variantsSelect) this._variantsSelect.value = this.genSettings.variants === "off" ? "off" : "auto";
         if (!this.modeSel) return;
         const local = this.genSettings.mode === "local";
         // the app adds a third mode, cloud (Comfy Cloud recipes); a mode the select lacks shows as api
@@ -1291,7 +1293,9 @@ class InpaintEditor {
     /**
      * Generate with the host's recipe. `opts` (the app's Each area, eacharea.js; the button and Ctrl+Enter pass none):
      * `refs` a reference snapshot to send instead of the one of now, `area` one area of the selection to run on instead of
-     * the selection itself (the host reads it in place of `this.sel`; the document's selection is never touched).
+     * the selection itself (the host reads it in place of `this.sel`; the document's selection is never touched). `as`
+     * (the app's variants, item 60 V2): "layer" (Shift+Generate, Ctrl+Shift+Enter) lands the result as a layer of its
+     * own whatever the document's setting; "variant" (the agent's) as a variant of the active result layer.
      */
     async generate(opts = {}) {
         this.lastRunError = null;
@@ -1331,7 +1335,8 @@ class InpaintEditor {
             // the app's caption model (Florence-2) in VRAM: its process let go, nothing asked of ComfyUI
             else if (this.genSettings.mode === "local" && (this.vlmUsed || host.vlmLoaded)) { this.vlmUsed = false; try { await host.freeHelpers(); } catch (err) { console.warn(err); } }
             this.setStatus(wired ? `Queueing (${this.genSettings.mode}, seed ${this.genSettings.seed}, result from ${name}) ...` : `Queueing, but nothing is wired into "result" or "result_local": the result will not come back into the canvas.`);
-            await host.queueGenerate(this, area ? { refs, area } : { refs });
+            const as = opts && (opts.as === "layer" || opts.as === "variant") ? opts.as : null;
+            await host.queueGenerate(this, { refs, ...(area ? { area } : {}), ...(as ? { as } : {}) });
         } catch (err) {
             console.error(err);
             // kept for the app's generate command, which throws it at once; also returned, so a caller gets its own run's

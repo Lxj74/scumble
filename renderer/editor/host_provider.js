@@ -311,6 +311,9 @@ export const HostProviderPart = {
         editor.lastRunNotes = [];
         editor.lastSentBoxes = 0;
         editor.lastLoras = [];   // an API run loads none; a Comfy Cloud graph's come back with main's answer
+        // where the answer lands (item 60 V2, host_variants.js): a variant of the result layer already on this box, whose
+        // members the crop and the finish leave out; decided at the click, a refusal before anything is made
+        const variant = this.variantPlan(editor, { area, as: opts.as });
         const token = { provider: r.provider, label, started: Date.now(), editor, runId: runIdOf() };
         editor.providerPending = token;
         this._providerRuns.add(token);
@@ -323,7 +326,7 @@ export const HostProviderPart = {
             const seed = editor.genSettings.seed;
             // the crop and its masks off the window: the box from the tile workers, the pixels in the stitch worker;
             // the references are the click's
-            const prep = await prepareCropAsync(editor, this.nodeParams, this.cropLimits(), { refIds: snap.refIds, ...(area ? { area } : {}) });
+            const prep = await prepareCropAsync(editor, this.nodeParams, this.cropLimits(), { refIds: snap.refIds, ...(area ? { area } : {}), ...(variant && variant.omit.length ? { omit: variant.omit } : {}) });
             const references = prep.references;
             info = prep.info; sel = prep.sel;
             [x, y, w, h] = info.bbox;
@@ -386,6 +389,7 @@ export const HostProviderPart = {
             editor.lastLoras = Array.isArray(res.loras) ? res.loras : [];
         } catch (err) {
             this.endRun(editor, token);
+            this.variantSettle(editor, variant);
             throw err;
         } finally {
             this.endRunRow(token);
@@ -399,7 +403,9 @@ export const HostProviderPart = {
             const gone = () => !!editor._destroyed || !this._editors.includes(editor);
             const closed = { provider: r.provider, seconds: res.seconds, closed: true, note: "the document was closed; nothing landed." };
             if (gone()) return closed;
-            const fin = await finishResultAsync(editor, info, sel, res.bytes, res.mime, area);
+            // the colour match and the edge fit against the picture under the layer the run varies, its members as they
+            // are now (§5.2 step 7)
+            const fin = await finishResultAsync(editor, info, sel, res.bytes, res.mime, area, variant ? () => this.variantOmitNow(editor, variant) : null);
             if (gone()) return closed;
             const { blob, align } = fin;
             const stamp = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 17);
@@ -407,7 +413,7 @@ export const HostProviderPart = {
             if (gone()) return closed;
             editor.setStatus(`${label} answered after ${Math.round(res.seconds)} s${res.info && res.info.width ? ` (${res.info.width} × ${res.info.height})` : ""}.`);
             const cutout = info.keepAlpha ? fin.cutout : false;
-            await editor.addResults([{ filename: ref.filename, subfolder: ref.subfolder, type: ref.type, x, y, width: w, height: h, align, canvas_node: editor.node.id, provider: r.provider, seed: answeredSeed(res), via: viaLine(r, label, res.seconds, res.loras), ...sentTexts(snap) }]);
+            await editor.addResults([{ filename: ref.filename, subfolder: ref.subfolder, type: ref.type, x, y, width: w, height: h, align, canvas_node: editor.node.id, provider: r.provider, seed: answeredSeed(res), via: viaLine(r, label, res.seconds, res.loras), ...sentTexts(snap), ...(variant ? { variant } : {}) }]);
             // addResults writes its own line, so the cut-out note, the names the references went as and what the route
             // left out go on afterwards
             if (info.keepAlpha) editor.setStatus(`${editor.status} ${cutout ? "The layer is a cut-out on a transparent ground." : "The model returned no transparency, so the layer is opaque."}`, editor.statusKind || (cutout ? "info" : "warn"));
@@ -423,6 +429,7 @@ export const HostProviderPart = {
             return { provider: r.provider, seconds: res.seconds, x, y, w, h, transparent: !!info.keepAlpha, cutout, prompt: editor.lastSentPrompt, refs: res.refs || [], pairs: named.pairs, notes: editor.lastRunNotes, info: res.info || null, boxes: sentBoxes, loras: editor.lastLoras };
         } finally {
             this.endRun(editor, token);
+            this.variantSettle(editor, variant);   // a landing settled it already; a closed tab or a failed stitch here
         }
     },
 };

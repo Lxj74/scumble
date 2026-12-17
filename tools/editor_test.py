@@ -15160,7 +15160,8 @@ try {
     ed.addResults = async (rs) => { reached2 = true; await gate2; return add0.call(ed, rs); };
     let g2;
     try {
-        const going = run("generate", { doc, timeout: 60 });
+        // a layer of its own (item 60 V2): on the box of the result before, the default would land it as a variant
+        const going = run("generate", { doc, as: "layer", timeout: 60 });
         for (let i = 0; i < 400 && !reached2; i++) await wait(25);
         if (!reached2) throw new Error("the second run never reached its landing: " + ed.status);
         ed.beginTextEdit(TL());

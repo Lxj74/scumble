@@ -411,15 +411,21 @@ export class PersistPart {
      * sends while the Boxes switch is on, measured by the caller, instead of the document's (Generate new measures them
      * on the picture they were drawn on, before its fresh canvas replaces it). `area` (the app's Each area): one area of
      * the selection, `{ maskCanvas(), crop }`, whose mask goes instead of the selection's (never through the upload cache,
-     * which stays the selection's) and whose crop the status line names.
+     * which stays the selection's) and whose crop the status line names. `omit` (the app's variants, item 60 V2): layer
+     * ids the picture sent leaves out (the layer the run varies); that picture never goes through the upload cache, which
+     * stays the picture with every layer.
      */
     async serializeForPrompt(opts = {}) {
         if (!this.base) return "{}";
         const id = this.node.id;
         const area = opts.area || null;
+        const omit = Array.isArray(opts.omit) && opts.omit.length ? opts.omit : null;
         await this.syncLayers();
         let baseRef = this.uploaded.baseRef;
-        if (!this.uploaded.baseHash || !baseRef) {
+        if (omit) {
+            if (!this.layers.some((l) => this.shown(l) && !this.isControl(l) && !omit.includes(l.id)) && this.base.ref) baseRef = this.base.ref;
+            else baseRef = (await this.uploadComposite({ forRun: true, omit }, `n${id}_base`)).ref;
+        } else if (!this.uploaded.baseHash || !baseRef) {
             let hash;
             if (!this.layers.some((l) => this.shown(l) && !this.isControl(l)) && this.base.ref) {
                 baseRef = this.base.ref;

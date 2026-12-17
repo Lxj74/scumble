@@ -4,7 +4,7 @@
 
 import {
     rowLayers, isHiddenVariant, isMember, membersOf, rowOf, variantAt, switchVariant, joinVariants, splitVariants,
-    keepVariant, discardVariant, canBeMember,
+    keepVariant, discardVariant, canBeMember, shownOf, sameBox,
 } from "./variants.js";
 
 export class VariantsPart {
@@ -163,6 +163,66 @@ export class VariantsPart {
         const left = r.shown && isMember(r.shown) ? membersOf(this.layers, r.shown.vset).length : 0;
         this.variantsChanged(`Variant discarded${r.shown ? `; ${r.shown.name} shows ${left ? `variant ${r.shown.vno} of ${left}` : "its last variant, a plain layer now"}` : ""}. Ctrl+Z takes it back.`);
         return true;
+    }
+
+    /**
+     * A run that was to land as a variant has landed (item 60 V2, §5.4): `layer` is its new result layer (made, with its
+     * history entry and undo step, as any result's), `r` the result with `variant` ({ set, of, box, reserve, explicit }
+     * from the app's host). The layer joins its target as the shown variant, or stays a layer of its own when the
+     * target is gone, locked, no longer a result layer, or the answer landed at another box. The run's reservation is
+     * let go of. Answers { landedAs: "variant" | "layer", note, row, index, count }.
+     */
+    landAsVariant(layer, r) {
+        const v = r.variant;
+        const res = this._variantReserved || null;
+        try {
+            let target = null, expected = false;
+            if (v.set) { expected = true; target = shownOf(this.layers, v.set); }
+            if (!target && v.of) { expected = true; target = this.layers.find((l) => l.id === v.of && l !== layer) || null; }
+            if (!target && v.reserve && res) {
+                const id = res.layerOf(v.reserve);
+                if (id) { expected = true; const l = this.layers.find((x) => x.id === id && x !== layer); target = l ? rowOf(this.layers, l) : null; }
+            }
+            // the first landing of a reservation: a layer of its own, which the next landings of the box join
+            if (!expected) {
+                if (v.reserve && res) res.record(v.reserve, layer.id);
+                return { landedAs: "layer", note: null, row: layer, index: 0, count: 0 };
+            }
+            let why = null;
+            if (!target) why = "the layer it was to be a variant of is gone";
+            else if (!canBeMember(target)) why = `${target.name} is no longer a result layer`;
+            else if (this.isLocked(target)) why = `${target.name} was locked during the run`;
+            else if (!v.explicit && !sameBox([r.x || 0, r.y || 0, r.width || layer.w, r.height || layer.h], v.box)) why = `it landed at another box than ${target.name}`;
+            if (why) return { landedAs: "layer", note: `${layer.name} is a new layer: ${why}.`, row: layer, index: 0, count: 0 };
+            if (this.pending && this.pending.layer === target) this.cancelPending();
+            if (!isMember(target)) {
+                target.vset = v.reserve && res && res.layerOf(v.reserve) === target.id ? v.reserve : this.newVariantSetId();
+                target.vno = 1;
+                target.vshown = true;
+            }
+            const set = target.vset;
+            const members = membersOf(this.layers, set);
+            layer.vset = set;
+            layer.vno = members.reduce((m, l) => Math.max(m, l.vno || 0), 0) + 1;
+            // a new variant starts with the colour match of the one shown before it (§2 item 7)
+            if (target.match) layer.match = { ...target.match };
+            switchVariant(this.layers, layer);
+            layer.visible = true;
+            if (this.maskView && this.maskView.id === target.id) this.maskView = null;
+            if (this.layerSel && this.layerSel.has(target.id)) { this.layerSel.delete(target.id); this.layerSel.add(layer.id); }
+            this.activeLayerId = layer.id;
+            this.normalizeGroups();
+            const count = membersOf(this.layers, set).length;
+            this.variantsChanged(null);
+            return { landedAs: "variant", note: null, row: layer, index: layer.vno, count };
+        } finally {
+            if (v.reserve && !v.settled && res) { v.settled = true; res.settle(v.reserve); }
+        }
+    }
+
+    /** A result for a variant's run that did not land (seen before, a file that would not load): its reservation goes. */
+    variantLetGo(v) {
+        if (v && v.reserve && !v.settled && this._variantReserved) { v.settled = true; this._variantReserved.settle(v.reserve); }
     }
 
     /** Members that left the stack: the active id, the selection and a mask view let go of them. */

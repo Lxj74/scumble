@@ -211,7 +211,7 @@ function buildTopBar(ed, root) {
     ed.modeSel.classList.add("ipc-mode");
     ed.modeSel.addEventListener("change", () => { ed.genSettings.mode = ed.modeSel.value; ed.syncGenControls(); ed.renderInfo(); ed.notifyChanged(); host.modeChanged(ed, ed.modeSel.value); });
     top.appendChild(ed.modeSel);
-    ed.generateBtn = iconButton("play", "Queue the workflow (Ctrl+Enter). The result comes back as a new layer.", () => ed.generate(), "Generate");
+    ed.generateBtn = iconButton("play", "Queue the workflow (Ctrl+Enter). The result comes back as a layer; again on the same area, as a variant of that layer where the app does so. Shift+click (Ctrl+Shift+Enter): a new layer this once.", (e) => ed.generate(e && e.shiftKey ? { as: "layer" } : {}), "Generate");
     ed.generateBtn.classList.add("ipc-primary");
     top.appendChild(ed.generateBtn);
     if (host.overlay) {
@@ -994,7 +994,7 @@ function buildPrompt(ed, section) {
         ed.promptInput.addEventListener("keydown", (e) => {
             e.stopPropagation();
             if (e.key === "Escape") { ed.promptInput.blur(); ed.root.focus({ preventScroll: true }); }
-            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); ed.generate(); }
+            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); ed.generate(e.shiftKey ? { as: "layer" } : {}); }
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "u") { e.preventDefault(); ed.upsamplePrompt(); }
         });
         wrap.appendChild(ed.promptInput);
