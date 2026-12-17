@@ -897,6 +897,23 @@ in words (File › Open's in the status line, red; `load_image`'s as its error),
 in words and its token gone, one grown after its grant is refused as changed. With `--exe` the hook steps are skipped
 and say so. The 15k numbers are in `docs/measurements/ctrlo_2026-11-16/`.
 
+The gate `variants` (item 60, `docs/PLAN_VARIANTS.md` §13) runs five files in a row, each a stage of the feature:
+`node tools/variants_test.js` (plain Node, `renderer/editor/variants.js`: the six invariants of `normalizeVariants`, the
+target rule over layers and history boxes, the switch with its shared fields, join / split / keep / discard, the queue's
+reservations; `VARIANTS_MODULE` points it at a mutated copy), then against the instance `tools/variants_test.py` (the
+landing: a second run on a box joins as variant 2 with none of variant 1's pixels in its crop or its colour match, on the
+loopback provider, which answers with the crop it was sent; `as`, the setting, a lock during the run, queued local runs
+on the stubbed queue as one set, a reservation whose first layer was deleted, Each area twice, the Count on API and
+local recipes and a Cancel after the first run), `tools/variants_row_test.py` (the row `◀ k/n ▶`, Alt+, / Alt+. and the
+merged undo step, every operation of the plan's §6.3 table, the history marks, the PSD / ORA holding the row once as
+its shown variant), `tools/variants_compare_test.py` (both Compare modes: each side read through `withCompareSide`
+equals the picture with the right layers hidden, byte for byte; B following the switch; refusals, Esc, the peek, the
+snap targets) and `tools/variants_mcp_test.py` (rows in `list_layers` / `status` / the plugin API, hidden ids refused by
+name, `set_variant`, `edit_variants`, `remove_layer` of a set, `compare`'s parameters). The `document` gate's
+`a_variant_set_round_trips` holds the format (version 3) and an older reader's view; the editor gate's
+`a_pass_without_a_layer_equals_the_picture_with_it_hidden` holds `omit` on every composite path. The 15k numbers (the
+memory of eight 3,000 x 3,000 variants and the time of a switch) are in `docs/measurements/variants_2026-12-17/`.
+
 ## Faster runs without less coverage
 
 Added 2026-11-07 (the user: "Tests auslassen: nein. Schneller machen: ja, deutlich"). Nothing here leaves a check out

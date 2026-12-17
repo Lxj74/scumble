@@ -58,7 +58,9 @@ layer, erase parts, change its blend mode, put filters and text on top. The pict
 The status line and the result's row in the history say where it ran ("FLUX 3 Image via Comfy Router, 23 s", or "via
 your ComfyUI"). An answer that comes back slightly shifted or scaled is lined up with the picture's edges, and *Match
 edges to the layer below* in a layer's menu does the same afterwards. Each result is one undo step of its own:
-Ctrl+Z takes exactly that result back, also when it lands after you went on working.
+Ctrl+Z takes exactly that result back, also when it lands after you went on working. Generate the same area again (or
+set *Count* to up to 8 runs at once) and the new results join the first as variants of one layer: one row, ◀ 2/4 ▶,
+Alt+, / Alt+. to step through them, *Compare* to put two side by side, *Keep this variant* for the one you want.
 
 ![Colour match: the same result layer at Match 0 % with a visible cold rectangle, and at 100 % blended into the ground; below, the layer row with the Match slider](docs/images/colour-match.jpg)
 
