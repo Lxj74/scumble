@@ -405,7 +405,9 @@ planning it. A new item gets its number and a few lines here; its research goes 
   upload, `landAsVariant`, *Same area again*, Shift+Generate, `generate as`; gate `variants` runs `tools/variants_test.py`
   too), **C done** (the Count 1-8 beside Generate, `genSettings.count`; `host_variants.js` `generateCount`: API runs one
   after another, local ones queued at once, seeds field / +1 or random; MCP `generate count`, answer `variants`; §13);
-  next V3 (the row). The release follows once the branch is merged into `main`.
+  **V3 done** (the row `◀ k/n ▶`, Alt+, / Alt+., every operation of §6.3 on a set's row, the row menu, the history
+  panel's marks and thumbnail click, PSD / ORA skip the hidden variants; gate `variants` runs `tools/variants_row_test.py`
+  too; §13); next V4 (Compare). The release follows once the branch is merged into `main`.
 - 64: a harmonization model against colour match: PCT-Net tested, not clearly better
   (`docs/research/harmonize_2026-11-16/`). **On hold**, stays on this list.
 - 70: `fitEdges` in Rust (K35). Parked, someday maybe: 15-25 ms to win on a standalone *Match edges*.

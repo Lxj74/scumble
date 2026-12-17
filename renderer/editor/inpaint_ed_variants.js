@@ -43,6 +43,75 @@ export class VariantsPart {
         };
     }
 
+    /**
+     * The stack indexes [lo, hi] a layer's block takes: its set's members (together after the normalization, the shown
+     * one at hi), or the layer alone. Moves step past a block as one (§6.3).
+     */
+    variantSpan(l) {
+        const i = this.layers.indexOf(l);
+        if (i < 0 || !isMember(l)) return [i, i];
+        let lo = i, hi = i;
+        for (const m of membersOf(this.layers, l.vset)) { const j = this.layers.indexOf(m); lo = Math.min(lo, j); hi = Math.max(hi, j); }
+        return [lo, hi];
+    }
+
+    /** Layers with every member of each set among them (a row stands for its set: delete takes them all). */
+    withVariantMembers(layers) {
+        const out = new Set();
+        for (const l of layers || []) {
+            if (!l) continue;
+            out.add(l);
+            if (isMember(l)) for (const m of membersOf(this.layers, l.vset)) out.add(m);
+        }
+        return this.layers.filter((l) => out.has(l));
+    }
+
+    /** A set's hidden members (the row's own): what a merge of the row drops. */
+    hiddenMembersOf(l) {
+        return l && isMember(l) ? membersOf(this.layers, l.vset).filter((m) => !m.vshown && m !== l) : [];
+    }
+
+    /** The variant before (-1) or after (+1) on the active row (Alt+, / Alt+.). */
+    stepVariant(dir) {
+        const l = this.activeLayer();
+        if (!l || !isMember(l)) { this.setStatus(l ? `${l.name} has no variants.` : "Select a layer with variants.", "info"); return null; }
+        return this.showVariant(l, { step: dir < 0 ? -1 : 1 });
+    }
+
+    /** The "◀ k/n ▶" control of a set's row (§6.1). */
+    buildVariantControl(layer) {
+        const info = this.variantInfo(layer);
+        const box = document.createElement("span");
+        box.className = "ipc-variants";
+        const btn = (text, title, dir) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "ipc-vstep";
+            b.textContent = text;
+            b.title = title;
+            b.addEventListener("click", (e) => { e.stopPropagation(); this.showVariant(layer, { step: dir }); });
+            b.addEventListener("dblclick", (e) => e.stopPropagation());
+            return b;
+        };
+        const count = document.createElement("span");
+        count.className = "ipc-vcount";
+        count.textContent = `${info.shown}/${info.count}`;
+        count.title = info.items.map((it) => `${it.shown ? "▸ " : "  "}${it.index}: ${it.mode || "result"}${it.seed != null ? ` · seed ${it.seed}` : ""}${it.prompt ? ` · ${it.prompt.slice(0, 60)}` : ""}`).join("\n")
+            + "\nAlt+, / Alt+. step through the variants. Right-click the row: keep, discard or split";
+        box.appendChild(btn("◀", "The variant before (Alt+,)", -1));
+        box.appendChild(count);
+        box.appendChild(btn("▶", "The next variant (Alt+.)", 1));
+        return box;
+    }
+
+    /** A history entry's place in its set, or null: { index, count, shown, row } (§6.7). */
+    variantOfEntry(h) {
+        const l = h && this.layers.find((x) => x.id === h.layerId);
+        if (!l || !isMember(l)) return null;
+        const members = membersOf(this.layers, l.vset);
+        return { index: l.vno, count: members.length, shown: !!l.vshown, layer: l, row: rowOf(this.layers, l) };
+    }
+
     newVariantSetId() {
         this._variantCounter = (this._variantCounter || 0) + 1;
         return "V" + Date.now().toString(36) + this._variantCounter;

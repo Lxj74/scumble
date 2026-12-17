@@ -287,7 +287,8 @@ export class CompositePart {
      * selected (its layers).
      */
     groupLayersNow(layers = this.selectedLayers(), { name = null } = {}) {
-        const pick = this.layers.filter((l) => layers.includes(l) && !this.isReference(l));
+        // a set's row brings its hidden variants (item 60 §6.3): a group of all of them is a whole group to nest
+        const pick = this.withVariantMembers(this.layers.filter((l) => layers.includes(l) && !this.isReference(l)));
         if (!pick.length) { this.setStatus("Select the layers to group (a reference is in no group)."); return null; }
         if (this.pending) this.cancelPending();
         const picked = new Set(pick);
@@ -426,7 +427,7 @@ export class CompositePart {
         const g = what.group ? this.groupById(what.group) : null;
         const src = what.layer ? this.layers.find((l) => l.id === what.layer) : null;
         if (!g && !src) return false;
-        const block = g ? this.groupLayers(g.id) : [src];
+        const block = g ? this.groupLayers(g.id) : this.withVariantMembers([src]);   // a set's row moves its whole block (item 60)
         if (!block.length) return false;
         const tLayer = onto.layer ? this.layers.find((l) => l.id === onto.layer) : null;
         const tGroup = onto.group ? this.groupById(onto.group) : null;
@@ -436,7 +437,8 @@ export class CompositePart {
         const rest = this.layers.filter((l) => !block.includes(l));
         let at, parent;
         if (tLayer) {
-            const j = rest.indexOf(tLayer);
+            // below a set's row is below its whole block (its hidden variants lie under the row's layer)
+            const j = above ? rest.indexOf(tLayer) : Math.min(...this.withVariantMembers([tLayer]).map((l) => rest.indexOf(l)));
             at = above ? j + 1 : j;
             parent = tLayer.group || null;
         } else {
@@ -483,10 +485,20 @@ export class CompositePart {
      * when it cannot move.
      */
     stepLayer(l, dir) {
+        // a set of variants is one row (item 60 §6.3): its block moves as one, and a step past another set's block steps
+        // past all of it (a swap with a hidden member moved nothing: the normalization gathered the block back)
+        l = this.variantRow(l) || l;
+        const [lo, hi] = this.variantSpan(l);
         const i = this.layers.indexOf(l);
-        const j = i + dir;
-        const n = this.layers[j];
+        const j = dir > 0 ? hi + 1 : lo - 1;
+        const n = this.layers[j] ? this.variantRow(this.layers[j]) : undefined;
         const own = l.group ? this.groupById(l.group) : null;
+        if (n && (lo !== hi || this.variantSpan(n)[0] !== this.variantSpan(n)[1]) && (this.isReference(n) || this.isReference(l) || (n.group || null) === (l.group || null))) {
+            const mine = this.layers.splice(lo, hi - lo + 1);
+            const [nlo, nhi] = this.variantSpan(n);
+            this.layers.splice(dir > 0 ? nhi + 1 : nlo, 0, ...mine);
+            return true;
+        }
         if (!n || (own && !this.isReference(n) && !this.inGroup(n, own.id))) {
             if (!own || this.isReference(l)) return false;
             l.group = own.parent || null;   // out of its group, in place

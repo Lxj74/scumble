@@ -710,4 +710,43 @@ said, no reservation left; random on and as "layer" count 2: two plain layers, t
 (the field set to 3 and a plain click: three prompts, three seeds in the states, one set of three, the field hidden for an
 upscaler), `cancel_after_the_first` (slow loopback, count 3, cancel_run while run 2 is out: one plain layer, two runs
 entered, none after, the document free).
-**Next:** V3 (the row).
+**V3, 2026-12-17 (branch `variants`), the row and its operations.** **The row** (`renderLayers`): a set's hidden members
+are no rows; the shown member's row carries `◀ k/n ▶` after its name (`VariantsPart.buildVariantControl`, `.ipc-variants`
+in `inpaint_style.js`; the count's tooltip lists each variant's number, mode, seed and prompt start, and names the keys),
+no kind switch and no Role select (a set never becomes a reference). `selectedLayers` and the Shift range of
+`clickLayerRow` take rows only. **The keys** Alt+, / Alt+. (`stepVariant`, the previous / next of the active row) in
+`onKey` by `e.code` (`Comma` / `Period`, as Alt+J: Option+, types a character on a Mac), not with Ctrl (Windows' AltGr is
+Ctrl+Alt) nor Shift, before the line where Alt keys leave the handler, so the plugins' keys (single keys, never Alt) and
+the Boxes tool never see them; `installShortcutTitles` writes Option in the titles on a Mac. **The switch** is V1's
+`showVariant` (the merged step, ended by an undo, a redo or any other step: tested). **The operations of §6.3:**
+delete (`removeLayer`, `removeLayers`: a row takes its members, `withVariantMembers`; a hidden member's id in
+`removeLayers`' list is ignored; the words "deleted with its 3 variants" / "with 2 hidden variants"); merge down of a
+set's row into the layer under the block (`variantSpan`), into the base when the block is at the bottom, its hidden
+members dropped and said; merge down of the layer above a set goes into the shown member and the set keeps its others;
+merge selected drops the rows' hidden members (`hiddenMembersOf`) and says how many; duplicate as V1 made it; the moves:
+`stepLayer` moves a set's block as one and steps past another set's block whole (both ways), `dropInLayers` drags the
+block and a drop below a set's row lands under its whole block (no step that the normalization would undo),
+`groupLayersNow` takes a row's members with it (a group of every layer of a group stays "whole"), to top / bottom by the
+normalization; the eye and lock of the row; `showAllLayers` skips hidden members; `unsolo` gives a set's shown member
+the eye when any of its members was visible before the solo (a switch during the solo hands the eye to a member that
+was hidden then); `setLayerClip`'s bottom check counts the block; `setLayerRole` refuses a set ("Split into layers
+first") and answers false. **The menu** of a set's row: *Keep this variant*, *Discard this variant*, *Split into layers*;
+two or more result rows (role none) selected: *Join n layers as variants*. *Compare variants* is V4's. **The history
+panel:** a member's entry reads "variant k of n" (", shown" on the shown one; `ipc-hvmark`), its thumbnail click shows that
+variant (`showHistoryVariant`; the active row follows), *Solo* on a hidden member switches first and then hides the other
+result rows (no hidden member made visible), *Discard* on a member's entry discards that variant
+(`discardVariant(row, member)`); a discarded one shows Restore as before (a plain layer). **Export:** `exportLayerStack`
+and `exportLayerSources` skip hidden members (not counted as skipped), so a PSD or ORA holds the row once, the variant
+shown, where it shows. The landing's status line adds "Alt+, / Alt+. step through them." (V2 left that hint to V3).
+**Decided unattended:** the keys by the physical key; a hidden member's id given to `removeLayers` is ignored rather
+than taking its set (V5 refuses hidden ids by name); *Compare variants* left to V4 with the rest of Compare; flatten,
+copy / paste, ungroup and *Match edges* need no change (they work on rows or on everything, as §6.3 says) and got no step
+of their own. **Tests:** `tools/variants_row_test.py` (the gate `variants` runs it third): `one_row_with_k_of_n`,
+`switch_keys_and_merged_undo` (◀ on the row, Alt+, / Alt+. with the wrap, five switches one step, the shared fields,
+Ctrl+Alt+. and a plain layer do nothing, the undo back to variant 3, a switch after an undo, after a redo, after another
+step each a new step, locked refused), `delete_menu_and_duplicate`, `merge_down_and_selected` (the pixels that went in),
+`moves_and_groups` (the stack order after each move), `eye_solo_lock_clip_role`, `history_marks_click_and_discard`,
+`layered_export_shows_the_row` (PSD from the band writer and the canvas writers, ORA, read back with `readPsd` /
+`readOra`: Background, Under, the set once, its pixels the shown variant's green). Mutant: both export skips removed,
+against fresh instances on both backends (`v3mut`): the step went red on each ("Background|Under|R3|R3|The set").
+**Next:** V4 (Compare).

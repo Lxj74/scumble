@@ -181,6 +181,10 @@ const STYLE = `
 .ipc-mini.ipc-dim:hover { opacity:1; }
 .ipc-layer select.ipc-kindsel { background:var(--sc-field, #262626); border:1px solid var(--sc-line, #3a3a3a); border-radius:var(--sc-radius, 4px); padding:0 1px; font:inherit; font-size:10px; text-transform:uppercase; color:var(--sc-muted, #888); cursor:pointer; flex:0 1 auto; min-width:44px; max-width:84px; }
 .ipc-layer select.ipc-kindsel.ipc-ref { color:var(--sc-link, #7cc7ff); border-color:var(--sc-line, #2b4a63); }
+.ipc-layer .ipc-variants { display:inline-flex; align-items:center; gap:1px; flex:none; font-size:10px; color:var(--sc-muted, #888); }
+.ipc-layer .ipc-variants .ipc-vstep { background:none; border:0; padding:0 3px; font:inherit; font-size:10px; line-height:16px; color:var(--sc-fg-2, #aaa); cursor:pointer; border-radius:var(--sc-radius-sm, 3px); }
+.ipc-layer .ipc-variants .ipc-vstep:hover { background:var(--sc-field, #262626); color:var(--sc-fg, #eee); }
+.ipc-layer .ipc-variants .ipc-vcount { min-width:24px; text-align:center; font-variant-numeric:tabular-nums; cursor:default; }
 .ipc-text { display:flex; flex-direction:column; gap:3px; font-size:11px; color:var(--sc-muted, #888); }
 .ipc-text .ipc-row { display:flex; align-items:center; gap:4px; flex-wrap:wrap; row-gap:3px; }
 .ipc-text textarea { width:100%; box-sizing:border-box; min-height:38px; resize:vertical; background:var(--sc-field, #151515); color:var(--sc-fg, #eee); border:1px solid var(--sc-line, #3a3a3a); border-radius:var(--sc-radius, 4px); font:inherit; padding:3px 5px; }
@@ -305,6 +309,8 @@ const STYLE = `
 .ipc-hitem .ipc-htext { flex:1; min-width:0; font-size:11px; color:var(--sc-fg-2, #aaa); }
 .ipc-hitem .ipc-htext b { display:block; color:var(--sc-fg, #ddd); font-weight:500; }
 .ipc-hitem .ipc-htext span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ipc-hitem .ipc-htext span.ipc-hvmark { color:var(--sc-muted, #888); font-size:10px; }
+.ipc-hitem.ipc-hvariant.ipc-hshown .ipc-htext span.ipc-hvmark { color:var(--sc-link, #7cc7ff); }
 .ipc-undo-list { position:relative; max-height:30vh; overflow:auto; }
 .ipc-undo-row { padding:3px 10px; font-size:12px; color:var(--sc-fg-2, #bbb); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; border-bottom:1px solid var(--sc-line, #1c1c1c); }
 .ipc-undo-row:hover { background:var(--sc-raised, #262b33); color:var(--sc-fg, #ddd); }

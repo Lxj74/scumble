@@ -244,6 +244,9 @@ export class PointerPart {
         if (ctrl && k === "s") { e.preventDefault(); this.exportImage(); return; }
         // Alt+J: the clipping warning (J itself is the healing brush); by the key, as Ctrl+Alt+G above
         if (!ctrl && e.altKey && !altGr && !e.shiftKey && e.code === "KeyJ") { e.preventDefault(); if (!e.repeat) this.toggleClipWarning(); return; }
+        // Alt+, / Alt+.: the variant before / after on the active row (item 60 §6.2; `,` and `.` are the brush size). By
+        // the key, as Alt+J: Option+, on a Mac types a character, and the plugins never see an Alt key
+        if (!ctrl && e.altKey && !altGr && !e.shiftKey && (e.code === "Comma" || e.code === "Period")) { e.preventDefault(); this.stepVariant(e.code === "Comma" ? -1 : 1); return; }
         if (ctrl || (e.altKey && !altGr)) return;
         if (e.shiftKey && k === "f") { this.fillSelection(); return; }
         if (e.shiftKey && k === "l") { this.setTool("polygon"); return; }

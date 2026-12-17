@@ -280,7 +280,8 @@ export class ViewPart {
         const active = this.activeLayer();
         if (!active) return [];
         if (this.layerSel.size < 2 || !this.layerSel.has(active.id)) return [active];
-        const sel = this.layers.filter((l) => this.layerSel.has(l.id) && !this.isReference(l));
+        // rows only: a set's hidden variants are never selected (item 60 §6.1)
+        const sel = this.layers.filter((l) => this.layerSel.has(l.id) && !this.isReference(l) && !this.isHiddenVariant(l));
         return sel.length > 1 ? sel : [active];
     }
 
@@ -304,7 +305,7 @@ export class ViewPart {
         this.activeGroupId = null;
         const ctrl = primaryModifier(e);
         if (e && e.shiftKey && this.layerAnchorId && this.layerAnchorId !== layer.id && !this.isReference(layer)) {
-            const rows = this.layers.filter((l) => !this.isReference(l));
+            const rows = this.layers.filter((l) => !this.isReference(l) && !this.isHiddenVariant(l));
             const a = rows.findIndex((l) => l.id === this.layerAnchorId), b = rows.indexOf(layer);
             if (a >= 0 && b >= 0) {
                 this.layerSel = new Set(rows.slice(Math.min(a, b), Math.max(a, b) + 1).map((l) => l.id));
