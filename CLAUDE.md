@@ -407,7 +407,10 @@ planning it. A new item gets its number and a few lines here; its research goes 
   after another, local ones queued at once, seeds field / +1 or random; MCP `generate count`, answer `variants`; §13);
   **V3 done** (the row `◀ k/n ▶`, Alt+, / Alt+., every operation of §6.3 on a set's row, the row menu, the history
   panel's marks and thumbnail click, PSD / ORA skip the hidden variants; gate `variants` runs `tools/variants_row_test.py`
-  too; §13); next V4 (Compare). The release follows once the branch is merged into `main`.
+  too; §13); **V4 done** (Compare in two modes: A / B of two results or two variants of one set, the other areas' results
+  kept, B following Alt+, / Alt+.; without / with a layer from the view bar's button beside the peek and the layer menu;
+  no hold key, Q16 decided unattended; gate `variants` runs `tools/variants_compare_test.py` too; §13); next V5 (MCP).
+  The release follows once the branch is merged into `main`.
 - 64: a harmonization model against colour match: PCT-Net tested, not clearly better
   (`docs/research/harmonize_2026-11-16/`). **On hold**, stays on this list.
 - 70: `fitEdges` in Rust (K35). Parked, someday maybe: 15-25 ms to win on a standalone *Match edges*.

@@ -223,7 +223,7 @@ export class HistoryPanelPart {
             this.savedSelections = [];
             this.docMaps.replaceAll(null);
             this.guides = { x: [], y: [] };
-            this.compare = null;
+            this.endCompare({ quiet: true });
             this.selState.replace(null);
         }
         await this.setBasePixels(ref, px, { keepLayers, keep });
@@ -427,7 +427,7 @@ export class HistoryPanelPart {
             this.savedSelections = [];
             this.docMaps.replaceAll(null);
             this.guides = { x: [], y: [] };
-            this.compare = null;
+            this.endCompare({ quiet: true });
             this.selState.replace(null);
             await this.setBasePixels(ref, px, { keepLayers: false, keep });
             this._blankBase = true;

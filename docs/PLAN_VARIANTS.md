@@ -560,6 +560,8 @@ and answered "ok, dann lass uns das noch bauen und dann machen wir nen release".
   `.`, because item 83 (`docs/PLAN_SHORTCUTS.md` §5.2, decided 2026-12-08) gave `,` / `.` to the brush size. Alt (not
   AltGr, which arrives as Ctrl+Alt) with the comma and the period is free in the editor's key handler; V3 checks the
   plugin keys and, on the Mac build, `inpaint_platform.js`.
+- **Q16** has no recommendation in §10; decided unattended at V4 (2026-12-17, the user asleep): **no held key**, the
+  view bar's button and the layer menu only (§13 V4).
 - **Q21: now**, on the branch `variants` (item 56's split is done, so the anchors of §1 are found again by name; the line
   numbers above are stale). The branch merges into `main` before the next release, which carries it.
 - **New: the count (C).** A field *Count* (1-8, default 1) beside Generate, held per document in `genSettings.count`
@@ -749,4 +751,48 @@ step each a new step, locked refused), `delete_menu_and_duplicate`, `merge_down_
 `layered_export_shows_the_row` (PSD from the band writer and the canvas writers, ORA, read back with `readPsd` /
 `readOra`: Background, Under, the set once, its pixels the shown variant's green). Mutant: both export skips removed,
 against fresh instances on both backends (`v3mut`): the step went red on each ("Background|Under|R3|R3|The set").
-**Next:** V4 (Compare).
+**V4, 2026-12-17 (branch `variants`), Compare.** **The state** (`inpaint_ed_view.js`, the Compare block): `this.compare`
+is `{ mode: "results", a, b, split }` or `{ mode: "layer", id, split }`; `compareOn()` says whether one is drawn (two
+sides, or a layer). `compareSide(side)` is the one place a side's pass fields come from (`{ show, hide, local }`: results
+draw the side's layer and hide every other result, or with both sides members of one set, `local`, only the set's other
+members; layer mode leaves `id` out of side A), and `withCompareSide(side, fn)` sets `compareShow` / `compareHide` /
+`compareLocal` for one synchronous pass, bumps the composite version before and after (`uploaded.baseHash = null`, as the
+old two passes did: each side's caches are its own, the colour-match statistics of a layer above the compared one
+included) and puts the fields back. `drawSceneImage` draws each side through it. **Entry points:** the History header's
+button (`toggleCompare`: ends a results Compare, else starts one, ending a without / with; with a set's row active
+`compareVariants`, the variant before the shown one, `vno` - 1 wrapping, as A and the shown one as B; else the two newest
+result **rows**); history thumbnails' Ctrl / Shift+click (`setCompare`, over rows for the other side's default, turning a
+layer Compare into a results one); a view-bar button beside the peek (`compareLayerBtn`, icon `comparelayer`,
+`toggleCompareLayer`: the active layer); the layer menu's *Compare without this layer* (not on a multi-selection; a
+reference has no row there) and, on a set's row, *Compare variants*. `compareLayer` refuses a reference or a control
+layer ("not part of the picture"), takes a set's row as its shown member, and starts on a hidden layer with "X is hidden:
+both sides are the same". **One at a time:** `startCompare` replaces either; the divider's place is kept
+(`_compareSplit`, saved by `endCompare`, taken by the next start); Esc and the MCP `compare` command's `enabled: false`
+call `endCompare` (before, the command's off would have started a results Compare from a layer one); the two load paths
+of `inpaint_ed_histpanel.js` end it quietly. **B follows:** `showVariant` asks `compareStepTarget` for a step (a step
+that would land on A's variant while two of its set are compared steps once more, when the set has more than two) and
+calls `compareFollow` after the switch (B takes the shown member; a without / with of the set's row follows the shown
+member too). **The peek wins:** the divider and labels are not drawn and the divider cannot be dragged while
+`peekBase` is on; the Compare is back when the peek ends. **Labels** (`compareLabels`): "A · Result 1, variant 2" (the
+row's name, `compareName`) and "Without · X" / "With · X". A side's layer gone (a delete, a discard) ends the Compare at
+the next frame (`compareGone`), its word after the operation's own status line (a microtask). **`snapTargets`**
+(`inpaint_ed_geometry.js`): a results Compare counts the two sides and no other result, or for a local pair none of the
+set's other members and every other layer by its eye; a without / with counts every shown layer (its right side);
+while the peek is on, the eyes. **Decided unattended:** Q16 had no recommendation written in §10, so **no hold key**: the
+button and the menu only (the peek's `\` stays the one held key; a held key can come with item 83's table); the
+without / with button sits in the view bar, not in the History header; the menu's entry is hidden for a multi-selection;
+a step skips A's variant (the plan's "B steps through the others"), an explicit pick (a history thumbnail) does not.
+Not built: MCP `compare`'s new parameters and answer (V5). **Tests:** `tools/variants_compare_test.py` (the gate
+`variants` runs it fourth): `results_two_variants_keep_the_other_area` (a set of three and another area's result; each
+side read through `withCompareSide` equals the picture with that variant shown, byte for byte, the other result on side
+A; the screen's pixels left and right of the divider), `b_follows_the_switch` (Alt+. / Alt+, with A held and A's variant
+skipped, the row's ◀, a mixed pair's side A the other result alone), `without_with_a_filter_layer` and
+`without_with_an_image_layer_with_match` (a blur filter, then an `image` layer with its colour match, each under a
+colour-matched layer: side A equals the picture with the layer hidden, side B the picture, read in both orders after
+the screen drew), `refusals_words_esc_peek_and_menus`, `snap_targets_follow_the_compare`. One mutant (the version bumps
+of `withCompareSide` removed): `without_with_an_image_layer_with_match` went red (side B took side A's statistics,
+93,600 bytes off). **Gates** (`v4`, both backends): `variants editor relight` green; on tiles `mcp` green and
+`commands` red at `refs_over_cap` ("Result 9 is a new layer: the layer it was to be a variant of is gone", a note the
+step does not expect), the same on `c545cadd` before V4: a V2 / C landing left for the main loop (V5 or V6); `lint`
+0 errors, `types` ok.
+**Next:** V5 (MCP).

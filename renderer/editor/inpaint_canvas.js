@@ -315,7 +315,7 @@ class InpaintEditor {
                 else if (this.tool === "canvas" && this.framePending()) { this.resetFrame(); this.setStatus("Canvas frame reset."); }
                 else if (this.flyout) this.closeFlyout();
                 else if (this.textEdit) this.endTextEdit(false);
-                else if (this.compare) { this.compare = null; if (this.compareBtn) this.compareBtn.classList.remove("ipc-on"); this.draw(); this.setStatus("Compare ended."); }
+                else if (this.compare) this.endCompare();
                 else if (this.tool === "lights" && this.isRelightActive()) {
                     const l = this.activeLayer();
                     if (l && l._selectedLightId) {

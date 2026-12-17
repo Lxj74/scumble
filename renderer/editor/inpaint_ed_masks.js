@@ -445,6 +445,8 @@ export class MasksPart {
                 onClick: () => { const l = liveOne(); if (l) this.discardVariant(l); } },
             { icon: "duplicate", label: "Split into layers", title: "Every variant a layer of its own, where it is (the hidden ones stay hidden, the picture does not change)",
                 onClick: () => { const l = liveOne(); if (l) this.splitVariants(l); } },
+            { icon: "compare", label: "Compare variants", title: "The variant before the shown one on the left, the shown one on the right; Alt+, / Alt+. step the right side through the others. Esc ends it",
+                onClick: () => { const l = liveOne(); if (l) this.compareVariants(l); } },
             { sep: true },
         ] : joinable ? [
             { icon: "merge", label: `Join ${sel.length} layers as variants`, title: "One layer with these results as its variants: the topmost shown, Alt+, / Alt+. step through them",
@@ -460,6 +462,9 @@ export class MasksPart {
                     onClick: () => { const l = live(); if (l.length) this.soloLayers(l); } },
                 { icon: "eye", label: "Show all layers", title: this._solo ? "End the solo: every layer as visible as it was before" : "Show every layer of the picture",
                     onClick: () => this.showAllLayers() },
+                ...(many || this.isReference(layer) || this.isControl(layer) ? [] : [{ icon: "comparelayer", label: "Compare without this layer",
+                    title: "The whole picture without this layer on the left, with it on the right (the layers above it stay). Esc ends it",
+                    onClick: () => { const l = liveOne(); if (l) this.compareLayer(l); } }]),
                 { sep: true },
                 { icon: "clip", label: layer.clip ? (many ? "Release clipping" : "Release clipping mask") : "Clip to layer below", key: "Ctrl+Alt+G",
                     title: layer.clip ? "Draw the layer on its own again" : "Show this layer only where the layer under it has pixels (also: Alt+click the line between the two rows)",

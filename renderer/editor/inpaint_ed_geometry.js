@@ -329,7 +329,10 @@ export class GeometryPart {
      * the canvas), and a clipped layer only while its base is shown too. Reference and control layers count while they
      * are shown: the canvas draws them. Each layer goes by its box, the frame the transform tool draws around it, not by
      * what is painted in it. While two results are compared (`compare` a and b) the screen draws those two, their eyes
-     * aside, and no other result layer: so do the targets (drawLayersInto's `compareShow` rule). Collected at the
+     * aside, and no other result layer, or with two variants of one set (`compareSide`'s `local`) none of the set's other
+     * members and every other layer by its eye: so do the targets (the stack walks' `passShows` rule, a layer counts when
+     * either side draws it). A without / with Compare draws every shown layer on its right side: the targets are those
+     * (PLAN_VARIANTS §6.6). Collected at the
      * gesture's first snap and kept on the pointer `p` with a stamp of what an outside change moves (an agent's command
      * runs during a drag: a layer set, hidden or removed, an undo, a resize or an extend, a guide): made again only when
      * the stamp changes, which the dragged layers' own moves do not do. A compare's draw moves `compositeVersion`, so in
@@ -342,10 +345,12 @@ export class GeometryPart {
         if (p && p.snapTo && p.snapTo.stamp === stamp) return p.snapTo;
         const x = [0, this.width / 2, this.width, ...(g.x || [])], y = [0, this.height / 2, this.height, ...(g.y || [])];
         const skip = new Set(p && p.group ? p.group.map((m) => m.layer) : [moving]);
-        const cmp = this.compare && this.compare.a && this.compare.b ? this.compare : null;
+        const cmp = this.compareOn() && !this.peekBase && this.compare.mode !== "layer" ? this.compare : null;
+        const local = cmp ? this.compareSide("a").local : null;
+        const side = (l) => l.id === cmp.a || l.id === cmp.b;
         this.layers.forEach((l, i) => {
             if (skip.has(l) || l.kind === "filter" || !l.px || !(l.w > 0 && l.h > 0)) return;
-            if (cmp && l.kind === "result" ? l.id !== cmp.a && l.id !== cmp.b : !this.shown(l)) return;
+            if (!cmp ? !this.shown(l) : local ? (l.vset === local ? !side(l) : !this.shown(l)) : l.kind === "result" ? !side(l) : !this.shown(l)) return;
             const cb = l.clip ? this.clipBaseOf(l, i) : null;
             if (cb && !this.shown(cb)) return;
             x.push(l.x, l.x + l.w / 2, l.x + l.w);

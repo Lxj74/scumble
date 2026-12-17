@@ -144,8 +144,10 @@ export class VariantsPart {
         const row = rowOf(this.layers, layer);
         const busy = this.variantBusy(row);
         if (busy) { this.setStatus(busy, "info"); return null; }
+        // a step while two variants of the set are compared skips A's (B steps through the others, §6.6)
         const to = arg && typeof arg === "object" && !("step" in arg) ? arg
-            : variantAt(this.layers, layer.vset, Number.isInteger(arg) ? { k: arg } : { step: arg && arg.step != null ? arg.step : 1 });
+            : Number.isInteger(arg) ? variantAt(this.layers, layer.vset, { k: arg })
+                : this.compareStepTarget(layer, arg && arg.step != null ? arg.step : 1);
         if (!to || to.vset !== layer.vset) { this.setStatus("No such variant.", "info"); return null; }
         if (to.vshown) return to;
         if (this.pending) this.cancelPending();
@@ -164,6 +166,7 @@ export class VariantsPart {
         if (this.maskView && this.maskView.id === r.from.id) this.maskView = null;
         if (this.activeLayerId === r.from.id) this.activeLayerId = r.to.id;
         if (this.layerSel && this.layerSel.has(r.from.id)) { this.layerSel.delete(r.from.id); this.layerSel.add(r.to.id); }
+        this.compareFollow(r.from, r.to);   // a Compare of the set: B (or the without / with's layer) follows
         const h = this.history.find((e) => e.layerId === r.to.id);
         const n = membersOf(this.layers, set).length;
         this.variantsChanged(`${r.to.name}: variant ${r.to.vno} of ${n}${h && h.seed != null ? `, seed ${h.seed}` : ""}${h && h.via ? ` (${h.via})` : ""}.`);

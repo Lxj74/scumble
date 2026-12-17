@@ -97,6 +97,8 @@ const ICONS = {
     grid: '<rect x="3" y="3" width="18" height="18"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>',
     peek: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><path d="M12 5v14" stroke-dasharray="2 2"/>',
     compare: '<rect x="3" y="4" width="18" height="16"/><path d="M12 4v16"/><path d="M6 12h3M15 12h3"/>',
+    // Compare without / with a layer (PLAN_VARIANTS §6.6): the left half empty, a layer's square on the right
+    comparelayer: '<rect x="3" y="4" width="18" height="16"/><path d="M12 4v16"/><rect x="14.5" y="8.5" width="4" height="7"/><path d="M5 9l5 6M10 9l-5 6" stroke-dasharray="2 2"/>',
     flipH: '<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7L4 12l5 5"/><path d="M15 7l5 5-5 5"/>',
     flipV: '<path d="M3 12h18" stroke-dasharray="2 2"/><path d="M7 9l5-5 5 5"/><path d="M7 15l5 5 5-5"/>',
     rotCW: '<path d="M4 12a8 8 0 018-8h5"/><path d="M14 1l3 3-3 3"/><rect x="11" y="12" width="9" height="8"/>',

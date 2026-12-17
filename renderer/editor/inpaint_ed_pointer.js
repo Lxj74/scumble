@@ -399,7 +399,7 @@ export class PointerPart {
             const [cx, cy] = this.toCanvasPx(e);
             const dpr = window.devicePixelRatio || 1;
             // only a compare with both sides has a divider to drag (drawOverlays draws it only then)
-            if (this.compare && this.compare.a && this.compare.b && Math.abs(cx - this.canvas.width * (this.compare.split ?? 0.5)) <= 6 * dpr) {
+            if (this.compareOn() && !this.peekBase && Math.abs(cx - this.canvas.width * (this.compare.split ?? 0.5)) <= 6 * dpr) {
                 this.pointer = { kind: "split" };
                 return;
             }
@@ -942,7 +942,7 @@ export class PointerPart {
             p.pos = Math.round(p.axis === "x" ? ix : iy);
         } else if (p.kind === "split") {
             const [cx] = this.toCanvasPx(e);
-            this.compare.split = Math.min(0.95, Math.max(0.05, cx / this.canvas.width));
+            if (this.compare) this.compare.split = Math.min(0.95, Math.max(0.05, cx / this.canvas.width));
         } else if (p.kind === "frame") {
             this.dragFrameHandle(p, ix, iy, e);
         } else if (p.kind === "framemove") {

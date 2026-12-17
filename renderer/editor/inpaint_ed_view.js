@@ -6,6 +6,7 @@ import { canvasOf } from "./inpaint_pixels.js";
 import { THEME } from "./inpaint_theme.js";
 import { CURSOR_CLASSES, HANDLE_PX, RULER_PX, SIDE_DEFAULT_PX, SIDE_MAX_SHARE, SIDE_MIN_PX, makeCanvas } from "./inpaint_consts.js";
 import { el, icon, iconButton } from "./inpaint_dom.js";
+import { variantAt } from "./variants.js";
 
 export class ViewPart {
     // ---- geometry ----------------------------------------------------------
@@ -702,7 +703,7 @@ export class ViewPart {
             if (this.tool === "lights" && this.isRelightActive()) this.drawLightsOverlay(ctx);
         }
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        if (this.compare && this.compare.a && this.compare.b) {
+        if (this.compareOn() && !this.peekBase) {   // the peek wins while it lasts: no divider over the base alone
             const split = Math.min(0.95, Math.max(0.05, this.compare.split ?? 0.5));
             const x = W * split;
             ctx.save();
@@ -711,10 +712,10 @@ export class ViewPart {
             ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
             ctx.font = `${12 * dpr}px system-ui, sans-serif`;
             ctx.textBaseline = "top";
-            const name = (id) => { const l = this.layers.find((q) => q.id === id); return l ? l.name : "?"; };
             const label = (txt, lx, align) => { ctx.textAlign = align; const w = ctx.measureText(txt).width + 12 * dpr; ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(align === "right" ? lx - w : lx, 8 * dpr, w, 18 * dpr); ctx.fillStyle = "#fff"; ctx.fillText(txt, align === "right" ? lx - 6 * dpr : lx + 6 * dpr, 11 * dpr); };
-            label("A · " + name(this.compare.a), x - 8 * dpr, "right");
-            label("B · " + name(this.compare.b), x + 8 * dpr, "left");
+            const [left, right] = this.compareLabels();
+            label(left, x - 8 * dpr, "right");
+            label(right, x + 8 * dpr, "left");
             ctx.restore();
         }
         if (this.showRulers) this.drawRulers(ctx, W, H, dpr);
@@ -764,32 +765,194 @@ export class ViewPart {
         ctx.restore();
     }
 
+    // ---- Compare (PLAN_VARIANTS §6.6) -----------------------------------------
+    // `this.compare` is `{ mode: "results", a, b, split }` (two results side by side, A left) or `{ mode: "layer", id,
+    // split }` (the picture without that layer left, with it right). One at a time; the divider's place is kept from one
+    // to the next (`_compareSplit`); Esc ends either; the peek wins over both while it lasts (drawSceneImage).
+
+    /** Whether a Compare is drawn: two sides set, or a layer to leave out. */
+    compareOn() {
+        const c = this.compare;
+        return !!c && (c.mode === "layer" ? !!c.id : !!(c.a && c.b));
+    }
+
+    /**
+     * What a side's pass leaves out or draws (the stack walks' rule, `passShows`): `{ show, hide, local }`. Results: the
+     * side's layer drawn even while hidden, and every other result hidden, or with both sides members of one set
+     * (`local`) only the set's other members, so the other areas' results stay in the picture. Layer: side A without it.
+     */
+    compareSide(side) {
+        const c = this.compare;
+        if (!c) return { show: null, hide: null, local: null };
+        if (c.mode === "layer") return { show: null, hide: side === "a" ? c.id : null, local: null };
+        const la = this.layers.find((l) => l.id === c.a), lb = this.layers.find((l) => l.id === c.b);
+        const local = la && lb && la.vset && la.vset === lb.vset ? la.vset : null;
+        return { show: c[side] || null, hide: null, local };
+    }
+
+    /** Run `fn` with a side's pass fields set (each side a composite version of its own: the caches are made again). */
+    withCompareSide(side, fn) {
+        const s = this.compareSide(side);
+        this.compareShow = s.show; this.compareHide = s.hide; this.compareLocal = s.local;
+        this.uploaded.baseHash = null;
+        try { return fn(); } finally {
+            this.compareShow = null; this.compareHide = null; this.compareLocal = null;
+            this.uploaded.baseHash = null;
+        }
+    }
+
+    /** The name a result side is called by: its row's name, and the variant's number for a set's member. */
+    compareName(id) {
+        const l = this.layers.find((q) => q.id === id);
+        if (!l) return "?";
+        const row = l.vset ? this.variantRow(l) || l : l;
+        return l.vset ? `${row.name}, variant ${l.vno}` : l.name;
+    }
+
+    /** The two labels over the divider, [left, right]. */
+    compareLabels() {
+        const c = this.compare;
+        if (!c) return ["", ""];
+        if (c.mode === "layer") { const n = this.compareName(c.id); return ["Without · " + n, "With · " + n]; }
+        return ["A · " + this.compareName(c.a), "B · " + this.compareName(c.b)];
+    }
+
+    /**
+     * A side's layer went away (a delete, a discard): the Compare ends with a word. True when it ended. The word goes
+     * after the status line of the operation that took the layer (it draws before it says what it did).
+     */
+    compareGone() {
+        const c = this.compare;
+        if (!this.compareOn()) return false;
+        const has = (id) => this.layers.some((l) => l.id === id);
+        if (c.mode === "layer" ? has(c.id) : has(c.a) && has(c.b)) return false;
+        this.endCompare({ quiet: true });
+        queueMicrotask(() => { const st = this.status ? String(this.status).trim() : ""; this.setStatus(`${st ? st + " " : ""}Compare ended: a layer it showed is gone.`, "info"); });
+        return true;
+    }
+
+    syncCompareButtons() {
+        const mode = this.compareOn() ? this.compare.mode : null;
+        if (this.compareBtn) this.compareBtn.classList.toggle("ipc-on", mode === "results");
+        if (this.compareLayerBtn) this.compareLayerBtn.classList.toggle("ipc-toggle-on", mode === "layer");
+    }
+
+    /** End either Compare; `quiet` leaves the picture and the status line to the caller. */
+    endCompare({ quiet = false } = {}) {
+        const had = !!this.compare;
+        if (this.compare && this.compare.split != null) this._compareSplit = this.compare.split;
+        this.compare = null;
+        this.syncCompareButtons();
+        if (quiet) return had;
+        this.draw();
+        if (had) this.setStatus("Compare ended.");
+        return had;
+    }
+
+    /** Start a Compare (ending the other one), at the divider's kept place. */
+    startCompare(c, status) {
+        const split = this.compare && this.compare.split != null ? this.compare.split : this._compareSplit ?? 0.5;
+        this.compare = { ...c, split };
+        this.syncCompareButtons();
+        this.draw();
+        if (status) this.setStatus(status, "info");
+        return true;
+    }
+
+    /** Compare two results (or two variants), A left and B right. */
+    compareResults(a, b) {
+        const la = this.layers.find((l) => l.id === a), lb = this.layers.find((l) => l.id === b);
+        if (!la || !lb) { this.setStatus("Compare needs two result layers."); return false; }
+        const local = la.vset && la.vset === lb.vset;
+        return this.startCompare({ mode: "results", a, b },
+            `Comparing A (${this.compareName(a)}, left) and B (${this.compareName(b)}, right). ` +
+            (local ? "Alt+, / Alt+. step B through the variants; " : "") + "Drag the divider; Ctrl / Shift+click a history thumbnail changes A / B; Esc ends it.");
+    }
+
+    /** Compare a set's variant before the shown one (wrapping) with the shown one (§6.6). */
+    compareVariants(layer) {
+        const row = layer && layer.vset ? this.variantRow(layer) || layer : null;
+        if (!row) { this.setStatus(`${layer ? layer.name : "That layer"} has no variants.`, "info"); return false; }
+        const prev = variantAt(this.layers, row.vset, { step: -1 });
+        if (!prev || prev === row) { this.setStatus(`${row.name} has one variant.`, "info"); return false; }
+        return this.compareResults(prev.id, row.id);
+    }
+
+    /**
+     * The picture without `layer` (left) and with it (right): the whole picture each side, the layers above it included
+     * (Q15). For a set's row the shown member is the layer. A reference or control layer is not part of the picture.
+     */
+    compareLayer(layer) {
+        if (!layer) { this.setStatus("Select a layer to compare without it."); return false; }
+        const l = layer.vset ? this.variantRow(layer) || layer : layer;
+        if (this.isReference(l) || this.isControl(l)) {
+            this.setStatus(`${l.name} is not part of the picture (${this.isReference(l) ? "a reference" : "a control layer"}): there is nothing to compare.`, "info");
+            return false;
+        }
+        const hidden = !this.shown(l);
+        return this.startCompare({ mode: "layer", id: l.id },
+            hidden ? `${l.name} is hidden: both sides are the same.`
+                : `Comparing the picture without ${l.name} (left) and with it (right). Drag the divider; Esc ends it.`);
+    }
+
+    /** The view bar's button: the active layer without / with, or the end of it. */
+    toggleCompareLayer() {
+        if (this.compare && this.compare.mode === "layer") return this.endCompare();
+        return this.compareLayer(this.activeLayer());
+    }
+
+    /** A history thumbnail's Ctrl+click (A) or Shift+click (B): that entry's layer, the other side kept or the newest. */
     setCompare(side, h) {
-        if (!this.compare) this.compare = { a: null, b: null, split: 0.5 };
+        if (!this.compare || this.compare.mode !== "results") {
+            const keep = this.compare ? this.compare.split : this._compareSplit ?? 0.5;
+            this.compare = { mode: "results", a: null, b: null, split: keep };
+        }
         this.compare[side] = h.layerId;
         if (!this.compare.a || !this.compare.b) {
-            const others = this.layers.filter((l) => l.kind === "result" && l.id !== h.layerId);
+            const others = this.rowLayers().filter((l) => l.kind === "result" && l.id !== h.layerId);
             const other = others[others.length - 1];
             if (other) this.compare[side === "a" ? "b" : "a"] = other.id;
         }
-        if (this.compareBtn) this.compareBtn.classList.toggle("ipc-on", !!(this.compare.a && this.compare.b));
+        this.syncCompareButtons();
         this.draw();
-        this.setStatus(this.compare.a && this.compare.b ? "Comparing A (left) and B (right). Drag the divider; Esc ends it." : `${side.toUpperCase()} set; choose the other result too.`);
+        this.setStatus(this.compareOn() ? `Comparing A (${this.compareName(this.compare.a)}, left) and B (${this.compareName(this.compare.b)}, right). Drag the divider; Esc ends it.`
+            : `${side.toUpperCase()} set; choose the other result too.`);
     }
 
+    /**
+     * The History header's button: ends a Compare of two results, else starts one (ending a without / with). With a
+     * set's row active its variant before the shown one and the shown one; else the two newest result rows.
+     */
     toggleCompare() {
-        if (this.compare) {
-            this.compare = null;
-            if (this.compareBtn) this.compareBtn.classList.remove("ipc-on");
-            this.draw();
-            this.setStatus("Compare ended.");
-            return;
-        }
-        const res = this.layers.filter((l) => l.kind === "result");
-        if (res.length < 2) { this.setStatus("Compare needs two result layers."); return; }
-        this.compare = { a: res[res.length - 2].id, b: res[res.length - 1].id, split: 0.5 };
-        if (this.compareBtn) this.compareBtn.classList.add("ipc-on");
-        this.draw();
-        this.setStatus(`Comparing A (${res[res.length - 2].name}, left) and B (${res[res.length - 1].name}, right). Drag the divider; Ctrl / Shift+click a history thumbnail changes A / B; Esc ends it.`, "info");
+        if (this.compare && this.compare.mode === "results") return this.endCompare();
+        const act = this.activeLayer();
+        if (act && act.vset) return this.compareVariants(act);
+        const res = this.rowLayers().filter((l) => l.kind === "result");
+        if (res.length < 2) { this.setStatus("Compare needs two result layers."); return false; }
+        return this.compareResults(res[res.length - 2].id, res[res.length - 1].id);
+    }
+
+    /**
+     * A switch of a set's variant (`showVariant`) while it is compared: side B follows the shown one when both sides are
+     * of that set (A is held), a without / with of the set's row follows the shown one. `step` skips A's variant.
+     */
+    compareFollow(from, to) {
+        const c = this.compare;
+        if (!c || !from || !to) return;
+        if (c.mode === "layer") { if (c.id === from.id) c.id = to.id; return; }
+        const la = this.layers.find((l) => l.id === c.a), lb = this.layers.find((l) => l.id === c.b);
+        if (la && lb && la.vset && la.vset === lb.vset && la.vset === to.vset) c.b = to.id;
+    }
+
+    /** The variant a step lands on while two of its set are compared: never A's one, when there is another. */
+    compareStepTarget(layer, step) {
+        const c = this.compare;
+        let to = variantAt(this.layers, layer.vset, { step });
+        if (!to || !c || c.mode !== "results" || to.id !== c.a) return to;
+        const lb = this.layers.find((l) => l.id === c.b);
+        if (!lb || lb.vset !== layer.vset) return to;
+        const n = this.layers.filter((l) => l.vset === layer.vset).length;
+        if (n > 2) to = variantAt(this.layers, layer.vset, { step: step * 2 });
+        return to;
     }
 }
