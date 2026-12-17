@@ -370,6 +370,8 @@ async function main() {
             p_h3_image: { wavespeed: { model: "wavespeed-ai/p-h3-image/edit" } },
             // Krea 3: fal's and WaveSpeed's text routes take no picture, their edit routes up to eight; the others' one route does
             krea_3: { fal: { model: "krea/v3/edit" }, wavespeed: { model: "krea/v3/edit" }, replicate: {}, comfycloud: {}, comfyrouter: {}, oxen: {} },
+            // any OpenAI-compatible endpoint (issue #16): a new image with references goes to /images/edits with them alone
+            openai_compatible_image: { compatimage: {} },
         };
         // the text shapes that make a new image from the prompt alone (26f's "None" row): text-only or inpaint-only
         // models, a single-picture edit field, a Comfy Router dialect with no input picture, Reve (its edit cap unread)
@@ -405,7 +407,7 @@ async function main() {
             }
         }
         const stale = Object.entries(TEXT_REFS).flatMap(([id, rows]) => Object.keys(rows).map((pid) => `${id}/${pid}`)).filter((n) => !seen.has(n));
-        check(`every shipped variant with a text shape carries the table's text.refs, normalised (${withRefs} take references of ${withText})`, !wrong.length && withRefs === 156, wrong.slice(0, 5).join(" | ") || `${withRefs} with text.refs`);
+        check(`every shipped variant with a text shape carries the table's text.refs, normalised (${withRefs} take references of ${withText})`, !wrong.length && withRefs === 157, wrong.slice(0, 5).join(" | ") || `${withRefs} with text.refs`);
         check("every row of the table names a shipped provider variant", !stale.length, stale.join(", "));
         check("every text shape without text.refs is on the takes-none list", !none.length, none.join(", "));
         const noneStale = Object.entries(TAKES_NONE).flatMap(([id, pids]) => pids.map((pid) => `${id}/${pid}`)).filter((n) => { const [id, pid] = n.split("/"); const r = list.find((x) => x.id === id); return !r || !r.providers[pid] || !r.providers[pid].text || r.providers[pid].text.refs !== null; });

@@ -115,7 +115,7 @@ async function readDir(dir, source) {
 // `text: { model, sizes }`, or switches it off with `text: false`. Magnific's edit routes end in "-edit" and differ in
 // more than the name, so every magnific variant names its text route (or `text: false`); tools/magnific_test.js holds them to it.
 // Oxen.ai uses the same id on /images/generate (Grok Imagine's text model is another id: its variant names it).
-const TEXT_PROVIDERS = new Set(["toapis", "openai", "gemini", "bfl", "fal", "replicate", "wavespeed", "openrouter", "ark", "minimax", "comfyrouter", "comfypartner", "oxen", "magnific", "ideogram", "loopback"]);
+const TEXT_PROVIDERS = new Set(["toapis", "openai", "gemini", "bfl", "fal", "replicate", "wavespeed", "openrouter", "ark", "minimax", "comfyrouter", "comfypartner", "oxen", "magnific", "ideogram", "compatimage", "loopback"]);
 // Providers whose text route a variant must name itself (`text: { model }`): Comfy Cloud makes new images only through a
 // recipe's own text-to-image graph (item 35 V6), so its partner-node variants get none by default.
 const TEXT_NAMED = new Set(["comfycloud"]);
@@ -254,7 +254,9 @@ function textVariant(providerId, v, where = providerId) {
     const t = v.text && typeof v.text === "object" ? v.text : {};
     if (!TEXT_PROVIDERS.has(providerId) && !(TEXT_NAMED.has(providerId) && t.model)) return null;
     const model = t.model || textModelOf(providerId, v.model);
-    if (!model && providerId !== "loopback") return null;
+    // a variant whose model the user types in its Model row (compatimage) has no fixed id: the row carries it
+    const modelRow = (Array.isArray(t.settings) ? t.settings : (v.settings || [])).some((s) => s && s.key === "model");
+    if (!model && providerId !== "loopback" && !modelRow) return null;
     return {
         model,
         sizes: Array.isArray(t.sizes) ? t.sizes : (TEXT_SIZES[providerId] || TEXT_SIZES_DEFAULT),

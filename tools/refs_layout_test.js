@@ -141,6 +141,8 @@ const variantOf = (recipe, provider) => { const r = loadRecipes().find((x) => x.
 function defaults(rows, fixed) {
     const p = {};
     for (const s of rows || []) p[s.key] = s.spec[1] && s.spec[1].default !== undefined ? s.spec[1].default : (Array.isArray(s.spec[0]) ? s.spec[0][0] : undefined);
+    // a Model row the user types (compatimage) starts empty and refuses a run: a test id stands for what the user types
+    for (const s of rows || []) if (s.key === "model" && s.spec[0] === "STRING" && !p.model) p.model = "vendor/test-image-1";
     return { ...p, ...(fixed || {}) };
 }
 const adapter = (id) => require(path.join(PROV, id + ".js"));
@@ -646,7 +648,7 @@ function textShapesOf() {
     for (const r of loadRecipes()) {
         if (r.kind !== "provider" || r.task === "upscale") continue;
         for (const [id, v] of Object.entries(r.providers)) {
-            if (!v.text || !v.text.model || typeof adapter(id).generate !== "function") continue;
+            if (!v.text || (!v.text.model && !(v.text.settings || []).some((x) => x.key === "model")) || typeof adapter(id).generate !== "function") continue;
             const channels = id === "toapis" && v.options && v.options.channels ? Object.keys(v.options.channels) : [null];
             for (const channel of channels) out.push({ recipe: r.id, provider: id, variant: v, channel, takes: !!v.text.refs });
         }
@@ -1476,6 +1478,7 @@ async function main() {
                 openrouter: `${LOOP}/api/v1/images`, ark: `${LOOP}/api/v3/images/generations`, oxen: `${LOOP}/api/ai/images/edit`,
                 magnific: `${LOOP}/v1/ai/${req.model}`, comfyrouter: `${LOOP}/v2/models/${req.model}/requests`, comfypartner: `${LOOP}/proxy/tencent/v1/wand/hunyuan-image/v35-generation`,
                 comfycloud: "https://cloud.comfy.org/api/prompt",   // a partner node that makes a new image (Krea 3), on the legacy API
+                compatimage: `${LOOP}/images/edits`,   // the user's Base URL; a new image with references goes to /images/edits
             };
             if (!(s.provider in ENDPOINT)) bad.push(`no endpoint known for ${s.provider}: add it to this test`);
             else if (url !== ENDPOINT[s.provider]) bad.push(`POSTs to ${url}, not ${ENDPOINT[s.provider]}`);
@@ -1524,7 +1527,8 @@ async function main() {
             };
             const auto = shape.filter(([, v]) => typeof v === "string" && /^(auto|match_input_image)/i.test(v));
             if (auto.length) bad.push(`sends ${short(auto)}`);
-            const NO_SHAPE = /^(flux2_(pro|flex|max|klein)|seedream_5_lite|qwen_image_edit)\/wavespeed$|^grok_imagine\/oxen$/;
+            // the OpenAI-compatible endpoint sends no size by default (its Size row: Not sent)
+            const NO_SHAPE = /^(flux2_(pro|flex|max|klein)|seedream_5_lite|qwen_image_edit)\/wavespeed$|^grok_imagine\/oxen$|^openai_compatible_image\/compatimage$/;
             if (NO_SHAPE.test(name)) { tally.noShape++; if (shape.length) bad.push(`on the no-shape list, yet it sends ${short(shape)}`); }
             else if (!shape.some(is169)) bad.push(`the asked 16:9 at 1344 x 768 is not in ${short(shape)}`);
             // the instruction sentence where the route writes one, the prompt as given where it does not

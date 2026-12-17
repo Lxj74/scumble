@@ -332,7 +332,7 @@ function genSyncNote() {
     const missing = key && key.set ? "" : " No key stored for this provider yet.";
     const sizes = genSizes();
     const range = sizes.length > 1 ? `long side ${sizes[0]} to ${sizes[sizes.length - 1]} px` : `long side ${sizes[0]} px`;
-    ui.genNote.textContent = `${t.model || "?"} at ${providerLabel(ui.genProvider.value)}, ${range}. The size is a request, the model answers with what it supports.${missing}`;
+    ui.genNote.textContent = `${t.model || ((t.settings || []).some((s) => s.key === "model") ? "The model in its Model row" : "?")} at ${providerLabel(ui.genProvider.value)}, ${range}. The size is a request, the model answers with what it supports.${missing}`;
 }
 
 function genAspectFree() {

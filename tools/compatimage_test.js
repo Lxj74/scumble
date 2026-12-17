@@ -210,6 +210,7 @@ async function run(fn) { try { return { out: await fn(), err: null }; } catch (e
         const v = r && r.providers.compatimage;
         check("the recipe is listed, builtin, compatimage its one provider and default, input edit", !!r && r.source === "builtin" && eq(r.providerIds, ["compatimage"]) && r.default === "compatimage" && v.input === "edit", short(r && { ids: r.providerIds }));
         check("its rows: Model (free text), Body, Second picture, Pictures, Size", eq(v.settings.map((s) => s.key), ["model", "body", "second", "format", "size"]) && v.settings[0].spec[0] === "STRING");
+        check("Generate new is offered: a text shape with the Model row and text.refs (no fixed model id)", !!v.text && v.text.model === "" && (v.text.settings || []).some((x) => x.key === "model") && !!v.text.refs, short(v.text));
         check("no row and no field of the recipe names a host", !/https?:\/\/(?!my-gateway)/.test(JSON.stringify(r).replace(/\{base\}/g, "")), "");
         check("description and note say not run against a real endpoint yet, no mask", /not run against a real endpoint yet/.test(r.description) && /not run against a real endpoint yet/i.test(v.note) && /No mask/i.test(r.description));
 

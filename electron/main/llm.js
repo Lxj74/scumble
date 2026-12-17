@@ -49,6 +49,12 @@ const MODELS = [
     { provider: "gemini", model: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen (Google key)" },
     { provider: "anthropic", model: "claude-opus-5", label: "Claude Opus 5 (Anthropic key)" },
     { provider: "anthropic", model: "claude-haiku-4-5", label: "Claude Haiku 4.5 (Anthropic key)" },
+    // MiniMax's own API on the MiniMax key (platform.minimax.io, read 2026-12-16; per million tokens in / out): M3.1
+    // Flash $0.15 / $0.60, M4 $0.80 / $3.10. Both see pictures and always think, and the thinking counts toward the
+    // token limit: effort "low" keeps a rewrite short (MINIMAX_EXTRA). Not run against the live API. Before the
+    // aggregators' rows (OpenRouter, Oxen.ai), as every direct provider.
+    { provider: "minimax", model: "MiniMax-M3.1-Flash", label: "MiniMax M3.1 Flash (MiniMax key)" },
+    { provider: "minimax", model: "MiniMax-M4", label: "MiniMax M4 (MiniMax key)" },
     // OpenRouter, from GET /api/v1/models on 2026-09-19 (per million tokens in / out): Gemini 3.8 Flash $0.75 / $3.75,
     // GPT-5.6 Luna $0.20 / $1.20, Claude Haiku 4.5 $1 / $5, Mistral Small 4 $0.15 / $0.60 (Mistral's own hosts in
     // France). `reasoning` is OpenRouter's switch: the lowest effort each model takes, and never returned; Haiku and
@@ -64,11 +70,6 @@ const MODELS = [
     { provider: "oxen", model: "gemini-3-8-flash", label: "Gemini 3.8 Flash (Oxen key)" },
     { provider: "oxen", model: "gpt-5-6-luna", label: "GPT-5.6 Luna (Oxen key)" },
     { provider: "oxen", model: "gemma-4-31b-it", label: "Gemma 4 31B (Oxen key)" },
-    // MiniMax's own API on the MiniMax key (platform.minimax.io, read 2026-12-16; per million tokens in / out): M3.1
-    // Flash $0.15 / $0.60, M4 $0.80 / $3.10. Both see pictures and always think, and the thinking counts toward the
-    // token limit: effort "low" keeps a rewrite short (MINIMAX_EXTRA). Not run against the live API.
-    { provider: "minimax", model: "MiniMax-M3.1-Flash", label: "MiniMax M3.1 Flash (MiniMax key)" },
-    { provider: "minimax", model: "MiniMax-M4", label: "MiniMax M4 (MiniMax key)" },
 ];
 
 const PROVIDER_LABEL = {
