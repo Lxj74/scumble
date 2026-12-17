@@ -679,5 +679,5 @@ set of four with no reservation left, a fifth run sends the same picture (the sa
 "layer" sends the set's shown variant; a failed local run lets go of its reservation; Each area twice gives each of three
 areas two variants. Mutation round, eight mutants, each against a fresh instance (`v2m_*`), all killed: the crop's omit,
 the finish's omit, the local upload's omit, the lock check, the end's settle, the join, the reservation's record, an area's
-box. Gates: `variants` green on both backends (`v2`).
+box. Gates: `variants` green on both backends (`v2`); on tiles `areas edges generate mcp loras boxes lint types` (`v2t`) and `editor` (`v2e2`, after its step `one_ctrl_z_takes_a_landed_result_back` ran its second generate on the same box `as` "layer": with the default it joined as a variant and its step's label is the history entry's name, not the row's). Not run: the canvas backend's `editor`, the exe.
 **Next:** session C (the count on Generate, §12) or V3 (the row).
