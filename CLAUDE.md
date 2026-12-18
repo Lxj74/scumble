@@ -83,7 +83,7 @@ code.
   chain, the post's shape, and the Vercel trap (commit the website with its own identity, never the `DenRakEiw`
   noreply address of this repo, and no `Co-Authored-By` trailer: a second author blocks a Hobby deploy).
 
-## Where things stand (2026-12-17: 0.1.64 released; 0.1.65 prepared, not tagged)
+## Where things stand (2026-12-18: 0.1.65 released)
 
 The hand-overs of 2026-10-13 to 2026-11-19 (0.1.47 to 0.1.58) are in `docs/HISTORY.md`, verbatim, under "Where things
 stand, 2026-10-13 to 2026-11-19" (moved on 2026-11-19; the user: "kannst du nochmal die claude.md aufräumen"). Read a
@@ -139,7 +139,7 @@ written down anywhere.
   --enable-manager`; three packs fail at import as before: `dlss`, `inpaint`, `comfyui-tosvg`); the live node folder
   is at `f7f278f` (the 0.1.57 editor); the node on the Comfy Registry is 0.4.1, Active; the Store's live version is
   0.1.57.
-- **Counts:** 137 MCP tools on the 0.1.65 branch (V5: `set_variant`, `edit_variants`; 135 on `main`, 124 in 0.1.60). `mcp-publisher` 1.8.1 lay in session `2d41a0a1`'s scratchpad `mcppub/` (a scratchpad can
+- **Counts:** 137 MCP tools on `main` since 0.1.65 (V5: `set_variant`, `edit_variants`; 135 in 0.1.64, 124 in 0.1.60). `mcp-publisher` 1.8.1 lay in session `2d41a0a1`'s scratchpad `mcppub/` (a scratchpad can
   be gone: download it again then).
 
 - **0.1.61 is out** (2026-12-04, tag v0.1.61 on `36502baa`, published 07:03:54Z; the user: "ok, mach den release"):
@@ -198,35 +198,27 @@ written down anywhere.
   job waits for the `mac` job, README, `docs/MANUAL.md` (install chapter), `gh-pages` `95b14dcc`, the website
   (`Portfolio_vercel` `293c928`: the hub's macOS card, the FAQ, the facts, JSON-LD, `content.ts`; Vercel success).
 
-- **0.1.65 is prepared, not tagged** (2026-12-17, unattended; branch `claude/release-0-1-65-a726f1` in the worktree
-  `.claude/worktrees/release-0-1-65-a726f1`, off `main` `f344c74e`; `main`, F:\canvas's checkout, every remote, the
-  website, the MCP Registry and the Store untouched): merged `variants` (item 60, `446008b1`) as `1185ebf2` and
-  `kandinsky-imagesr` (`a71b68e7`) after it, both without a conflict; two tests red on main fixed at their causes
-  (`f3f950d4`: the MiniMax rows of the rewrite list stood after the aggregators', `openrouter_test.js`; the
-  OpenAI-compatible image recipe had no text shape, so Generate new was never offered for it: `compatimage` in
-  `recipes_store.js` `TEXT_PROVIDERS` and a variant with a Model row needs no fixed model id, `refs_layout_test.js`,
-  the tables of `recipes_test.js`, a check in `compatimage_test.js` that is red without it); `161b062b` the version and
-  CHANGELOG `## 0.1.65 - 2026-12-18` (variants, the Count, the one row, Compare, the commands, `.scumble` v3, Kandinsky
-  ImageSR 2.0, the OpenAI-compatible endpoint, MiniMax; `release_notes.py 0.1.65` and `updater_test.js` green);
-  `010231d3` the skins gate's real failure (Variants C's `--sc-fg-dim`, now `--sc-fg-2`). Gates `rel65` (71 gates, both
-  backends side by side, sequential editor, `--offline`): green but `log` (tiles) and `layered` (both), green on the
-  serial reruns `rel65r-on` / `rel65r-off`; `pxjobs` canvas refuses by design; `nodecopy` red on both since the live
-  node folder's `js/host.js` lacks `host.vlmLoaded` (since item 73, not this release; the node's next build). Built:
-  `dist/Scumble Setup 0.1.65.exe`, `dist/Scumble-0.1.65-portable-win-x64.zip`, then the exe gates `rel65-exe` (56
-  gates against `dist/win-unpacked/Scumble.exe`, both backends): `brush` canvas, `comfyview` / `layered` / `log` /
-  `videoframe` tiles red side by side, all green serially (`rel65-exer-on`, `rel65-exer-off`; `docs/TESTING.md`
-  2026-12-17); then `dist/Scumble-0.1.65.msix` (`npm run dist:store`, so `win-unpacked` is the Store layout now),
-  `dist/store-listing/whats-new-0.1.65.txt` and the post's draft `dist/release_0_1_65/post_v0-1-65.ts.txt` (all in the
-  worktree's `dist/`). `server.json` stays 0.1.64 (its `packages` entry needs the published `.mcpb`'s SHA-256).
-  No node build (the variants changed shipped editor files: the node's next build takes them, on the user's word).
-  **The user's yes then does:** `git -C F:/canvas merge --ff-only claude/release-0-1-65-a726f1` on `main` (F:\canvas is
-  on `variants`: switch to `main` first, or `git branch -f main claude/release-0-1-65-a726f1`), push `main`, tag
-  `v0.1.65` on that head and push the tag (`-c credential.helper= -c credential.helper='!gh auth git-credential'`),
-  `gh run watch` the build, check the draft's assets (Windows, portable zip, Linux, Mac, `.mcpb`), `gh release edit
-  v0.1.65 --draft=false`; `node tools/manual_sync.js` (the manual's new chapters Variants of a result, Compare) and the
-  post from the draft (its `time` from `publishedAt`, `hub.version` 0.1.65) in `F:\portfolio_web` with that repo's
-  own identity; `node tools/mcpb_build.js --server-json v0.1.65`, commit, `mcp-publisher publish` (device login);
-  the MSIX and the What's new text into Partner Center (the user's upload); close issue #16 with a note naming 0.1.65.
+- **0.1.65 is out** (2026-12-18, tag v0.1.65 on `0e931e20`, published 04:52:21Z; the user: "ja"): item 60 (variants
+  of a result, the Count 1-8 beside Generate, one row per set, Compare in two modes, `set_variant` / `edit_variants`,
+  `.scumble` format version 3), Kandinsky ImageSR 2.0 on the user's ComfyUI (`kandinsky_imagesr_local`, never run live),
+  the OpenAI-compatible image endpoint (item 82, issue #16; Generate new offered since `f3f950d4`) and the MiniMax rows.
+  Prepared unattended on the branch `claude/release-0-1-65-a726f1` (worktree `.claude/worktrees/release-0-1-65-a726f1`):
+  `variants` merged as `1185ebf2`, `kandinsky-imagesr` after it; two tests red on main fixed at their causes
+  (`f3f950d4`: the MiniMax rows of the rewrite list before the aggregators'; `compatimage` in `recipes_store.js`
+  `TEXT_PROVIDERS`, a variant with a Model row needs no fixed model id); `010231d3` the skins gate's real failure
+  (`--sc-fg-dim` is no token, now `--sc-fg-2`). Gates `rel65` (71 gates, both backends side by side, sequential editor,
+  `--offline`): `log` (tiles) and `layered` (both) green on the serial reruns `rel65r-on` / `rel65r-off`; `pxjobs`
+  canvas refuses by design; **`nodecopy` red on both until the node's next build** (the live node folder's `js/host.js`
+  lacks `host.vlmLoaded`, since item 73). Exe gates `rel65-exe` (56 gates, both backends): `brush` canvas, `comfyview` /
+  `layered` / `log` / `videoframe` tiles red side by side, all green serially (`rel65-exer-on`, `rel65-exer-off`;
+  `docs/TESTING.md` 2026-12-17). `main` fast-forwarded to `0e931e20` and tagged; CI run 50227115463 green (Windows,
+  Linux, Mac, sizes), 13 assets, the `.mcpb` says 0.1.65. The post `v0-1-65` is live (`Portfolio_vercel` `3605b90`,
+  Vercel success, manual synced with the chapters *Variants of a result* and *Compare*, hub 0.1.65). The MCP Registry
+  has 0.1.65 as latest (published 06:37:30Z after a new device login; the first code's token exchange with the Registry
+  dropped the connection, so a second code was needed), `server.json` on `main` as `943c25c0`. Issue #16 stays open (the
+  user decides). No node build (the variants changed shipped editor files: the node's next build takes them, on the
+  user's word). Built: `dist/Scumble-0.1.65.msix`, `dist/store-listing/whats-new-0.1.65.txt` in the worktree's `dist/`
+  (the user's upload to Partner Center).
 
 **Open: the user's step or word**
 - **The Store update for 0.1.64 was submitted by the user on 2026-12-11** ("store update ist erledigt"; Partner Center
@@ -260,7 +252,8 @@ written down anywhere.
 ComfyUI): the #15 fix against a real ComfyUI restart; item 73's package against any provider; Seedream 5.5 on
 WaveSpeedAI, Comfy Cloud, ToAPIs and Oxen.ai (Comfy Router and OpenRouter ran, the user, 2026-11-16); *Split into
 layers* on every host; MiniMax's own API and `minimax_h3_image_local` (its models are on the user's ComfyUI); P-H3-Image;
-Fibo 2.0 Edit Turbo; Krea 3 Edit on any host; GPT Image 2.6; item 66 (Parameters in the
+Fibo 2.0 Edit Turbo; Krea 3 Edit on any host; Kandinsky ImageSR 2.0 (`kandinsky_imagesr_local`); the
+OpenAI-compatible image endpoint (item 82) against a real host; GPT Image 2.6; item 66 (Parameters in the
 ComfyUI window's bar) on a real ComfyUI page; the node's `box_prompt` rows through *Flux 3 Image*
 (`docs/PLAN_NODE_BOXES.md` §8 step 4); the `huge` gate (30k) was skipped at 0.1.48, no run is recorded since.
 
@@ -426,29 +419,6 @@ planning it. A new item gets its number and a few lines here; its research goes 
   (`docs/research/mirage_spike_2026-11-16/`). **On hold**, stays on this list.
 - 55: the ONNX helpers off the main process: U0 and U1 shipped in 0.1.53. Open: U2 and `warmObjects`
   (`docs/PLAN_HELPERS_PROCESS.md` §4, the questions of its §6).
-- 60: variants on a result layer, and compare against what lies below (`docs/PLAN_VARIANTS.md`, sessions V0-V6 and C).
-  **Building since 2026-12-17 on the branch `variants`** (the user: "ok, dann lass uns das noch bauen und dann machen
-  wir nen release"; §12: the §10 recommendations taken, the keys Alt+, / Alt+. since item 83 has `,` / `.`, and a
-  *Count* 1-8 on Generate whose runs land as variants of one layer, session C after V2). **V0 done** (the stack walks'
-  `passShows` and `omit`), **V1 done** (`bcce5480`: `variants.js`, `inpaint_ed_variants.js` without UI, the format version
-  3; §13 "As built"), **V2 done** (landing as a variant: `host_variants.js`, `omit` in the crop, the finish and the local
-  upload, `landAsVariant`, *Same area again*, Shift+Generate, `generate as`; gate `variants` runs `tools/variants_test.py`
-  too), **C done** (the Count 1-8 beside Generate, `genSettings.count`; `host_variants.js` `generateCount`: API runs one
-  after another, local ones queued at once, seeds field / +1 or random; MCP `generate count`, answer `variants`; §13);
-  **V3 done** (the row `◀ k/n ▶`, Alt+, / Alt+., every operation of §6.3 on a set's row, the row menu, the history
-  panel's marks and thumbnail click, PSD / ORA skip the hidden variants; gate `variants` runs `tools/variants_row_test.py`
-  too; §13); **V4 done** (Compare in two modes: A / B of two results or two variants of one set, the other areas' results
-  kept, B following Alt+, / Alt+.; without / with a layer from the view bar's button beside the peek and the layer menu;
-  no hold key, Q16 decided unattended; gate `variants` runs `tools/variants_compare_test.py` too; §13); **V5 done** (MCP:
-  rows in `list_layers` / `status` / the plugin API, `findLayer` refuses a hidden variant's id but in `set_variant`,
-  `edit_variants`, `compare`; `compare`'s two modes, `each_area`'s `variant`; the assistant's rows; 137 tools; gate
-  `variants` runs `tools/variants_mcp_test.py` too; and the fix of the `commands` gate's `refs_over_cap`, `a166bf6c`: a
-  reservation whose recorded layer is gone starts again silently; §13); **V6 done** (the manual's chapters *Variants of a
-  result* and *Compare*, README, TESTING.md; the 15k look, `docs/measurements/variants_2026-12-17/`: a switch 6 ms and its
-  frame 22 ms on tiles, the set costs nothing beyond its pixels; a review by three agents, ten findings fixed in
-  `d3a44360`, among them two areas with one crop box joining (the history's `sel` now), the tiles program's filter
-  statistics without `omit`, the assistant's unasked merge of a set; §13). **All sessions done: merge into `main` with
-  0.1.65.**
 - 64: a harmonization model against colour match: PCT-Net tested, not clearly better
   (`docs/research/harmonize_2026-11-16/`). **On hold**, stays on this list.
 - 70: `fitEdges` in Rust (K35). Parked, someday maybe: 15-25 ms to win on a standalone *Match edges*.
@@ -603,7 +573,8 @@ planning it. A new item gets its number and a few lines here; its research goes 
   with the picture as a data URI (multipart as a switch), no `n`, an optional second picture (`image2`);
   `/images/generations` for Generate new; `b64_json` or `url` back. No mask of its own: the whole crop is edited and the
   stitch keeps the selection. Tested against a loopback mock; morpheus9393 offered to test against real endpoints. The
-  comment by Webb656 on #16 reads as an ad for one host (not acted on).
+  comment by Webb656 on #16 reads as an ad for one host (not acted on). **Shipped in 0.1.65**, never run against a real
+  endpoint; issue #16 is open (closing it is the user's call).
 - 83: shortcuts the user can change (the user, 2026-12-08: "nächstes feature evtl möglichkeit manuell die short cuts zu
   ändern"). Not planned. Where the keys live today: 19 menu accelerators in `electron/main/main.js` `buildMenu`, the
   editor's tool and action keys hard-coded in `inpaint_ed_pointer.js` `onKey` (with the AltGr rule), more in panels and
@@ -736,6 +707,9 @@ planning it. A new item gets its number and a few lines here; its research goes 
 - 61 (the contact shadow), 62 (Florence-2: layer names and `describe`), 63 (Generate the new border after an extend),
   65 (the scope and the clipping warning on Alt+J), 66 (a node's input as a recipe row from the ComfyUI window), 67
   (the mannequin in the glb plugin), 68 (a frame from a video), all 0.1.57.
+- 60 (variants on a result layer and Compare, 0.1.65; `docs/PLAN_VARIANTS.md` §13 "As built" has sessions V0-V6 and
+  C; the 15k look in `docs/measurements/variants_2026-12-17/`), Kandinsky ImageSR 2.0 on the user's ComfyUI (not
+  numbered, 0.1.65, never run live).
 
 ## Gate runner and flakes
 
